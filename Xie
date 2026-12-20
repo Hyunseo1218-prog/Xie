@@ -1,0 +1,3586 @@
+-- Xie UI: original, self-contained presentation layer. No external UI downloads.
+local XieUI = (function()
+    local UI = {links={}}
+    local Tween = game:GetService("TweenService")
+    local Input = game:GetService("UserInputService")
+    local C = {bg=Color3.fromRGB(17,15,25),nav=Color3.fromRGB(13,12,20),card=Color3.fromRGB(27,24,39),
+        hover=Color3.fromRGB(39,33,55),line=Color3.fromRGB(58,49,77),text=Color3.fromRGB(239,235,249),
+        muted=Color3.fromRGB(155,147,174),accent=Color3.fromRGB(176,144,255),ink=Color3.fromRGB(25,17,42)}
+    local function make(kind, props, parent)
+        local x=Instance.new(kind)
+        for k,v in pairs(props) do x[k]=v end
+        x.Parent=parent
+        return x
+    end
+    local function round(x,r) make("UICorner",{CornerRadius=UDim.new(0,r or 12)},x) end
+    local function stroke(x,color) return make("UIStroke",{Color=color or C.line,Thickness=1,Transparency=0.3},x) end
+    local tweens=setmetatable({},{__mode="k"})
+    local function anim(x,props)
+        if tweens[x] then tweens[x]:Cancel() end
+        local tween=Tween:Create(x,TweenInfo.new(0.24,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),props)
+        tweens[x]=tween;tween:Play()
+    end
+    local function text(parent,value,size,color,pos,dim,bold)
+        return make("TextLabel",{BackgroundTransparency=1,Text=value,Font=bold and Enum.Font.GothamBold or Enum.Font.Gotham,
+            TextSize=size or 13,TextColor3=color or C.text,TextXAlignment=Enum.TextXAlignment.Left,
+            Position=pos or UDim2.new(),Size=dim or UDim2.fromScale(1,1),TextTruncate=Enum.TextTruncate.AtEnd},parent)
+    end
+    local function button(parent,value,pos,size)
+        local b=make("TextButton",{Text=value,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.text,
+            BackgroundColor3=C.card,BorderSizePixel=0,AutoButtonColor=false,Position=pos,Size=size},parent)
+        round(b,9)
+        b.MouseEnter:Connect(function() anim(b,{BackgroundColor3=C.hover}) end)
+        b.MouseLeave:Connect(function() anim(b,{BackgroundColor3=C.card}) end)
+        return b
+    end
+    local function connect(signal,fn) local c=signal:Connect(fn);table.insert(UI.links,c);return c end
+    function UI:Destroy() if self.Gui then self.Gui:Destroy() end end
+    function UI:CreateWindow(options)
+        local pg=game.Players.LocalPlayer:WaitForChild("PlayerGui")
+        local previous=pg:FindFirstChild("XieControlCenter")
+        if previous then previous:Destroy() end
+        local gui=make("ScreenGui",{Name="XieControlCenter",ResetOnSpawn=false,IgnoreGuiInset=true,
+            DisplayOrder=120,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
+        self.Gui=gui
+        local root=make("CanvasGroup",{Name="Window",AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),
+            Size=UDim2.fromOffset(1000,680),BackgroundColor3=C.bg,BorderSizePixel=0,GroupTransparency=1},gui)
+        round(root,16);stroke(root)
+        make("UIGradient",{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(213,204,236)),Rotation=65},root)
+        local scale=make("UIScale",{Scale=1},root)
+        local baseScale=1
+        local function fit()
+            local camera=workspace.CurrentCamera
+            if camera then local v=camera.ViewportSize; baseScale=math.min(1,(v.X-32)/1000,(v.Y-36)/680);scale.Scale=baseScale end
+        end
+        fit()
+        if workspace.CurrentCamera then connect(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"),fit) end
+        local sidebar=make("Frame",{BackgroundColor3=C.nav,BorderSizePixel=0,Size=UDim2.new(0,190,1,0)},root)
+        local logo=make("Frame",{BackgroundColor3=C.accent,Position=UDim2.fromOffset(22,25),Size=UDim2.fromOffset(36,36),BorderSizePixel=0},sidebar);round(logo,11)
+        local letter=text(logo,"X",23,C.ink,nil,UDim2.fromScale(1,1),true);letter.TextXAlignment=Enum.TextXAlignment.Center
+        text(sidebar,"Xie",26,C.text,UDim2.fromOffset(70,22),UDim2.fromOffset(110,32),true)
+        text(sidebar,"KING LEGACY",9,C.muted,UDim2.fromOffset(71,54),UDim2.fromOffset(110,16),true)
+        text(sidebar,"WORKSPACE",9,C.muted,UDim2.fromOffset(23,105),UDim2.fromOffset(140,18),true)
+        local nav=make("Frame",{BackgroundTransparency=1,Position=UDim2.fromOffset(12,136),Size=UDim2.new(1,-24,0,385)},sidebar)
+        make("UIListLayout",{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder},nav)
+        local profile=make("Frame",{BackgroundColor3=C.card,BorderSizePixel=0,Position=UDim2.new(0,14,1,-107),Size=UDim2.fromOffset(162,68)},sidebar);round(profile,10)
+        text(profile,"Xie",15,C.text,UDim2.fromOffset(14,12),UDim2.fromOffset(130,20),true)
+        text(profile,"PERSONAL WORKSPACE",8,C.muted,UDim2.fromOffset(14,36),UDim2.fromOffset(140,18))
+        text(sidebar,"RIGHT CTRL",9,C.accent,UDim2.new(0,25,1,-27),UDim2.fromOffset(140,16),true)
+        text(root,"WORKSPACE  /  KING LEGACY",10,C.muted,UDim2.fromOffset(216,22),UDim2.fromOffset(440,20),true)
+        local hide=button(root,"—",UDim2.new(1,-94,0,17),UDim2.fromOffset(30,28))
+        local close=button(root,"×",UDim2.new(1,-56,0,17),UDim2.fromOffset(30,28))
+        local hero=make("Frame",{BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0,Position=UDim2.fromOffset(214,62),Size=UDim2.new(1,-238,0,137),ClipsDescendants=true},root);round(hero,13)
+        make("UIGradient",{Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(66,44,108)),ColorSequenceKeypoint.new(0.65,Color3.fromRGB(39,29,61)),ColorSequenceKeypoint.new(1,Color3.fromRGB(25,21,37))}),Rotation=15},hero)
+        local watermark=text(hero,"X",160,Color3.fromRGB(190,161,249),UDim2.new(1,-153,0,-40),UDim2.fromOffset(170,170),true);watermark.TextTransparency=0.9;watermark.Rotation=-14
+        local head=text(hero,"Dungeon",27,C.text,UDim2.fromOffset(22,15),UDim2.new(1,-165,0,38),true)
+        local sub=text(hero,"",11,Color3.fromRGB(194,183,215),UDim2.fromOffset(23,54),UDim2.new(1,-45,0,21))
+        local statusbar=make("Frame",{BackgroundColor3=C.nav,BackgroundTransparency=0.22,BorderSizePixel=0,Position=UDim2.fromOffset(14,89),Size=UDim2.new(1,-28,0,36)},hero);round(statusbar,8)
+        local badge=text(statusbar,"IDLE",10,C.accent,UDim2.fromOffset(12,0),UDim2.fromOffset(120,36),true)
+        local runtime=text(statusbar,"SESSION  00:00",10,C.muted,UDim2.fromOffset(148,0),UDim2.fromOffset(170,36))
+        text(statusbar,"Xie  /  KING LEGACY",9,C.muted,UDim2.new(1,-190,0,0),UDim2.fromOffset(178,36)).TextXAlignment=Enum.TextXAlignment.Right
+        local reopen=make("TextButton",{Name="XieLauncher",Text="",AutoButtonColor=false,BackgroundColor3=Color3.fromRGB(38,27,59),
+            BorderSizePixel=0,Position=UDim2.new(0,22,0.5,-28),Size=UDim2.fromOffset(132,56),Visible=false},gui)
+        round(reopen,15)
+        local launcherStroke=stroke(reopen,C.accent);launcherStroke.Transparency=0.45
+        make("UIGradient",{Color=ColorSequence.new(Color3.fromRGB(235,213,255),Color3.fromRGB(120,100,164)),Rotation=30},reopen)
+        local emblem=make("Frame",{BackgroundColor3=C.accent,BorderSizePixel=0,Position=UDim2.fromOffset(11,12),Size=UDim2.fromOffset(32,32)},reopen);round(emblem,10)
+        local glyph=text(emblem,"X",20,C.ink,nil,UDim2.fromScale(1,1),true);glyph.TextXAlignment=Enum.TextXAlignment.Center
+        text(reopen,"Xie",16,C.text,UDim2.fromOffset(53,9),UDim2.fromOffset(65,24),true)
+        text(reopen,"OPEN  ·  RCTRL",8,C.muted,UDim2.fromOffset(53,31),UDim2.fromOffset(74,14))
+        reopen.MouseEnter:Connect(function() anim(launcherStroke,{Transparency=0.05});anim(emblem,{Rotation=-8}) end)
+        reopen.MouseLeave:Connect(function() anim(launcherStroke,{Transparency=0.45});anim(emblem,{Rotation=0}) end)
+        local launcherDrag,launcherOrigin,launcherInput,launcherMoved
+        local suppressLauncherUntil=0
+        reopen.InputBegan:Connect(function(i)
+            if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+                launcherDrag=i.Position;launcherOrigin=reopen.AbsolutePosition;launcherInput=i;launcherMoved=false
+            end
+        end)
+        connect(Input.InputChanged,function(i)
+            if not launcherDrag or (i.UserInputType~=Enum.UserInputType.MouseMovement and i~=launcherInput) then return end
+            local d=i.Position-launcherDrag
+            if d.Magnitude>6 then launcherMoved=true end
+            if not launcherMoved then return end
+            suppressLauncherUntil=os.clock()+0.4
+            local camera=workspace.CurrentCamera
+            local v=camera and camera.ViewportSize or Vector2.new(1920,1080)
+            reopen.Position=UDim2.fromOffset(math.clamp(launcherOrigin.X+d.X,0,math.max(0,v.X-132)),
+                math.clamp(launcherOrigin.Y+d.Y,0,math.max(0,v.Y-56)))
+        end)
+        connect(Input.InputEnded,function(i)
+            if i==launcherInput or i.UserInputType==Enum.UserInputType.MouseButton1 then
+                if launcherMoved then suppressLauncherUntil=os.clock()+0.4 end
+                launcherDrag=nil;launcherInput=nil
+            end
+        end)
+        local visibilityToken=0
+        local function visibility(v)
+            visibilityToken+=1;local token=visibilityToken
+            reopen.Visible=not v
+            if tweens[root] then tweens[root]:Cancel() end
+            if tweens[scale] then tweens[scale]:Cancel() end
+            if v then
+                root.Visible=true;root.GroupTransparency=1;scale.Scale=baseScale*0.88
+                local info=TweenInfo.new(0.48,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+                tweens[root]=Tween:Create(root,info,{GroupTransparency=0})
+                tweens[scale]=Tween:Create(scale,info,{Scale=baseScale})
+                tweens[root]:Play();tweens[scale]:Play()
+            else
+                anim(root,{GroupTransparency=1});anim(scale,{Scale=baseScale*0.96})
+                task.delay(0.25,function() if token==visibilityToken and root.Parent then root.Visible=false end end)
+            end
+        end
+        hide.Activated:Connect(function() visibility(false) end)
+        reopen.Activated:Connect(function() if os.clock()>=suppressLauncherUntil then visibility(true) end end)
+        close.Activated:Connect(function() self:Destroy() end)
+        connect(Input.InputBegan,function(key,processed)
+            if not processed and not Input:GetFocusedTextBox() and key.KeyCode==(options.ToggleKey or Enum.KeyCode.RightControl) then visibility(reopen.Visible) end
+        end)
+        text(root,"Xie",11,C.accent,UDim2.new(0,216,1,-27),UDim2.fromOffset(160,16),true)
+        text(root,"Made by Xie",9,C.muted,UDim2.new(1,-120,1,-27),UDim2.fromOffset(100,16))
+        local dragStart,dragPosition,dragInput
+        local function beginDrag(i)
+            if i.UserInputType~=Enum.UserInputType.MouseButton1 and i.UserInputType~=Enum.UserInputType.Touch then return end
+            if tweens[root] then tweens[root]:Cancel() end
+            if tweens[scale] then tweens[scale]:Cancel() end
+            root.GroupTransparency=0;scale.Scale=baseScale
+            dragStart=i.Position;dragPosition=root.Position;dragInput=i
+        end
+        local function handle(name,position,size)
+            local h=make("TextButton",{Name=name,Text="",BackgroundTransparency=1,BorderSizePixel=0,AutoButtonColor=false,
+                Position=position,Size=size,ZIndex=50,Active=true},root)
+            h.InputBegan:Connect(beginDrag)
+        end
+        handle("DragTop",UDim2.new(),UDim2.new(1,0,0,12))
+        handle("DragBottom",UDim2.new(0,0,1,-12),UDim2.new(1,0,0,12))
+        handle("DragLeft",UDim2.fromOffset(0,12),UDim2.new(0,12,1,-24))
+        handle("DragRight",UDim2.new(1,-12,0,12),UDim2.new(0,12,1,-24))
+        handle("DragHeader",UDim2.fromOffset(12,12),UDim2.new(1,-116,0,48))
+        hero.Active=true;hero.InputBegan:Connect(beginDrag)
+        connect(Input.InputChanged,function(i)
+            if dragStart and (i.UserInputType==Enum.UserInputType.MouseMovement or i==dragInput) then
+                local d=i.Position-dragStart
+                root.Position=UDim2.new(dragPosition.X.Scale,dragPosition.X.Offset+d.X,dragPosition.Y.Scale,dragPosition.Y.Offset+d.Y)
+            end
+        end)
+        connect(Input.InputEnded,function(i)
+            if i==dragInput or i.UserInputType==Enum.UserInputType.MouseButton1 then dragStart=nil;dragInput=nil end
+        end)
+        gui.Destroying:Connect(function()
+            for _,c in ipairs(self.links) do c:Disconnect() end
+            self.links={}
+            if options.OnDestroy then options.OnDestroy() end
+        end)
+        local window={tabs={}}
+        local order={Main=1,Setting=2,Streamer=3}
+        local descriptions={Main="Dungeon, level progression and boss hunting.",Dungeon="Run controls and dungeon automation.",Farm="Choose a target. Build your progression.",Combat="Fine-tune every attack and defensive move.",
+            Skills="Your loadout. Your combinations.",Position="Set your angle and keep your distance.",Setting="Make the experience your own.",Streamer="Keep your identity out of the spotlight."}
+        function window:AddTab(o)
+            local title=o.Title
+            local page=make("ScrollingFrame",{Name=title,BackgroundTransparency=1,BorderSizePixel=0,
+                Position=UDim2.fromOffset(214,216),Size=UDim2.new(1,-234,1,-256),CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,
+                ScrollBarThickness=3,ScrollBarImageColor3=C.accent,Visible=false},root)
+            local columns={}
+            for i=1,2 do
+                local col=make("Frame",{BackgroundTransparency=1,Size=UDim2.new(i==1 and 1 or 0.5,i==1 and -9 or -13,0,0),Position=UDim2.new(i==1 and 0 or 0.5,i==1 and 0 or 4,0,0),AutomaticSize=Enum.AutomaticSize.Y},page)
+                make("UIListLayout",{Padding=UDim.new(0,14),SortOrder=Enum.SortOrder.LayoutOrder},col);columns[i]=col
+            end
+            local sectionCount=0
+            make("UIPadding",{PaddingRight=UDim.new(0,9),PaddingBottom=UDim.new(0,12)},page)
+            local symbols={Dungeon="D",Farm="F",Combat="C",Skills="S",Position="P",Setting="G",Streamer="V"}
+            local b=make("TextButton",{Text="          "..title,Font=Enum.Font.GothamMedium,TextSize=12,TextColor3=C.muted,BackgroundTransparency=1,BackgroundColor3=C.hover,AutoButtonColor=false,BorderSizePixel=0,Size=UDim2.new(1,0,0,42)},nav);round(b,8)
+            b.TextXAlignment=Enum.TextXAlignment.Left;b.LayoutOrder=order[title] or 9
+            local icon=make("Frame",{BackgroundTransparency=1,Position=UDim2.fromOffset(13,13),Size=UDim2.fromOffset(15,15)},b)
+            local function line(x,y,w,h,angle) local l=make("Frame",{BackgroundColor3=C.muted,BorderSizePixel=0,Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),Rotation=angle or 0},icon);round(l,1);return l end
+            if title=="Combat" then line(0,6,16,2,45);line(0,6,16,2,-45)
+            elseif title=="Skills" then for j=0,2 do line(j*5,10-j*4,3,5+j*4) end
+            elseif title=="Position" then line(6,0,2,15);line(0,6,15,2);local ring=make("Frame",{BackgroundTransparency=1,Position=UDim2.fromOffset(3,3),Size=UDim2.fromOffset(9,9)},icon);round(ring,9);stroke(ring,C.muted)
+            elseif title=="Setting" then for j=0,2 do line(0,j*5,15,1);line(j%2==0 and 4 or 10,j*5-2,2,5) end
+            elseif title=="Farm" then line(0,10,5,4);line(5,6,5,8);line(10,1,5,13)
+            elseif title=="Streamer" then local ring=make("Frame",{BackgroundTransparency=1,Position=UDim2.fromOffset(0,3),Size=UDim2.fromOffset(15,9)},icon);round(ring,8);stroke(ring,C.muted);line(6,5,3,5)
+            else local diamond=make("Frame",{BackgroundTransparency=1,Position=UDim2.fromOffset(3,3),Size=UDim2.fromOffset(10,10),Rotation=45},icon);stroke(diamond,C.muted) end
+            local mark=make("Frame",{BackgroundColor3=C.accent,BorderSizePixel=0,Position=UDim2.fromOffset(0,11),Size=UDim2.fromOffset(3,21),Visible=false},b);round(mark,2)
+            local tab={page=page,button=b,mark=mark}
+            table.insert(window.tabs,tab)
+            local function select()
+                for _,t in ipairs(window.tabs) do t.page.Visible=false;t.mark.Visible=false;t.button.TextColor3=C.muted;t.button.BackgroundTransparency=1 end
+                page.Visible=true;mark.Visible=true;b.TextColor3=C.accent;b.BackgroundTransparency=0.2;head.Text=title;sub.Text=descriptions[title] or ""
+                page.Position=UDim2.fromOffset(222,216);anim(page,{Position=UDim2.fromOffset(214,216)})
+            end
+            b.MouseEnter:Connect(function() if not page.Visible then anim(b,{BackgroundTransparency=0.65}) end end)
+            b.MouseLeave:Connect(function() anim(b,{BackgroundTransparency=page.Visible and 0.2 or 1}) end)
+            b.Activated:Connect(select)
+            if #window.tabs==1 then select() end
+            function tab:AddSection(titleOrOptions)
+                local name=type(titleOrOptions)=="table" and titleOrOptions.Title or titleOrOptions
+                sectionCount+=1
+                if sectionCount==2 then columns[1].Size=UDim2.new(0.5,-13,0,0) end
+                local block=make("Frame",{BackgroundColor3=C.card,BorderSizePixel=0,Size=UDim2.new(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y,LayoutOrder=sectionCount},columns[(sectionCount-1)%2+1]);round(block,11);stroke(block)
+                make("UIPadding",{PaddingLeft=UDim.new(0,9),PaddingRight=UDim.new(0,9),PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,9)},block)
+                make("UIListLayout",{Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder},block)
+                local heading=text(block,name or "",12,C.text,nil,UDim2.new(1,0,0,25),true);heading.LayoutOrder=-1
+                local section={}
+                local function row(o,height)
+                    local frame=make("Frame",{BackgroundColor3=C.card,BorderSizePixel=0,Size=UDim2.new(1,0,0,height or (o.Description and 78 or 65)),ClipsDescendants=true},block)
+                    round(frame,7)
+                    local title=text(frame,o.Title or "",13,C.text,UDim2.fromOffset(17,13),UDim2.new(0.59,-22,0,20),true)
+                    local desc=text(frame,o.Description or "",10,C.muted,UDim2.fromOffset(17,40),UDim2.new(1,-32,0,30))
+                    if not o.Description then title.Position=UDim2.fromOffset(17,21) end
+                    local right=make("Frame",{BackgroundTransparency=1,Position=UDim2.new(0.6,0,0,0),Size=UDim2.new(0.4,-16,0,65)},frame)
+                    desc.TextSize=10;desc.TextWrapped=true;desc.TextTruncate=Enum.TextTruncate.None
+                    local el={Row={Frame=frame,Right=right},Value=o.Default}
+                    function el:SetTitle(v) title.Text=v end
+                    function el:SetDescription(v) desc.Text=v end
+                    function el:Destroy() frame:Destroy() end
+                    return el,frame,right
+                end
+                function section:AddToggle(o)
+                    local el,frame,right=row(o)
+                    local track=make("TextButton",{Text="",AutoButtonColor=false,BorderSizePixel=0,BackgroundColor3=C.line,Position=UDim2.new(1,-47,0,12),Size=UDim2.fromOffset(47,25)},right);round(track,15)
+                    local dot=make("Frame",{BackgroundColor3=C.text,BorderSizePixel=0,Size=UDim2.fromOffset(17,17),Position=UDim2.fromOffset(4,4)},track);round(dot,12)
+                    function el:Set(v,silent)
+                        self.Value=v==true
+                        anim(track,{BackgroundColor3=self.Value and C.accent or C.line})
+                        anim(dot,{Position=UDim2.fromOffset(self.Value and 26 or 4,4),BackgroundColor3=self.Value and C.ink or C.muted})
+                        if not silent and o.Callback then o.Callback(self.Value) end
+                    end
+                    track.Activated:Connect(function() el:Set(not el.Value) end)
+                    el:Set(o.Default,true);return el
+                end
+                function section:AddDropdown(o)
+                    local el,frame,right=row(o)
+                    right.Position=UDim2.new(0.42,0,0,0);right.Size=UDim2.new(0.58,-16,0,65)
+                    local values=o.Options or o.Values or {};local selected={};local expanded=false
+                    local value=text(right,"",11,C.accent,UDim2.fromOffset(0,20),UDim2.new(1,-20,0,24));value.TextXAlignment=Enum.TextXAlignment.Right
+                    local arrow=text(right,"v",13,C.muted,UDim2.new(1,-14,0,20),UDim2.fromOffset(15,24))
+                    local hit=make("TextButton",{BackgroundTransparency=1,Text="",Size=UDim2.new(1,0,0,65)},frame)
+                    local menu=make("Frame",{BackgroundTransparency=1,Position=UDim2.fromOffset(12,65),Size=UDim2.new(1,-24,0,0),Visible=false},frame)
+                    local search,top=nil,0
+                    if o.Searchable==true or (o.Searchable~=false and #values>8) then
+                        search=make("TextBox",{BackgroundColor3=C.bg,BorderSizePixel=0,Size=UDim2.new(1,0,0,32),Text="",PlaceholderText="Search bosses…",PlaceholderColor3=C.muted,
+                            TextColor3=C.text,TextSize=12,Font=Enum.Font.Gotham,ClearTextOnFocus=false},menu);round(search,8);top=39
+                    end
+                    local list=make("ScrollingFrame",{BackgroundTransparency=1,BorderSizePixel=0,Position=UDim2.fromOffset(0,top),Size=UDim2.new(1,0,0,math.min(#values*35,175)),
+                        AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.new(),ScrollBarThickness=2,ScrollBarImageColor3=C.accent},menu)
+                    make("UIListLayout",{Padding=UDim.new(0,3),SortOrder=Enum.SortOrder.LayoutOrder},list)
+                    local items={}
+                    local function paint()
+                        local chosen={}
+                        for _,v in ipairs(values) do
+                            if selected[v] then table.insert(chosen,v) end
+                            local b=items[v];if b then b.Text=(selected[v] and "  ✓  " or "      ")..tostring(v);b.TextColor3=selected[v] and C.accent or C.text end
+                        end
+                        el.Value=o.Multi and chosen or chosen[1]
+                        local display={}
+                        for _,v in ipairs(chosen) do table.insert(display,(tostring(v):gsub(" M1$",""))) end
+                        value.Text=#display>0 and table.concat(display,", ") or (o.Placeholder or "Select")
+                    end
+                    local expandToken=0
+                    local function expand(v)
+                        expandToken+=1;local token=expandToken
+                        expanded=v
+                        if v then menu.Visible=true else
+                            task.delay(0.24,function() if token==expandToken and menu.Parent then menu.Visible=false end end)
+                        end
+                        anim(arrow,{Rotation=v and 180 or 0})
+                        anim(frame,{Size=UDim2.new(1,0,0,v and 76+top+math.min(#values*35,175) or 65)})
+                        menu.Size=UDim2.new(1,-24,0,top+math.min(#values*35,175))
+                        if not v and search then search:ReleaseFocus() end
+                    end
+                    function el:Set(v,silent)
+                        selected={}
+                        if type(v)=="table" then for k,x in pairs(v) do local item=type(k)=="number" and x or x==true and k;if table.find(values,item) then selected[item]=true;if not o.Multi then break end end end
+                        elseif table.find(values,v) then selected[v]=true end
+                        paint();if not silent and o.Callback then o.Callback(self.Value) end
+                    end
+                    for i,v in ipairs(values) do
+                        local b=button(list,tostring(v),UDim2.new(),UDim2.new(1,-6,0,32));b.LayoutOrder=i;b.TextXAlignment=Enum.TextXAlignment.Left;items[v]=b
+                        b.Activated:Connect(function()
+                            if o.Multi then selected[v]=not selected[v] else selected={[v]=true};expand(false) end
+                            paint();if o.Callback then o.Callback(el.Value) end
+                        end)
+                    end
+                    if search then search:GetPropertyChangedSignal("Text"):Connect(function()
+                        for v,b in pairs(items) do b.Visible=search.Text=="" or tostring(v):lower():find(search.Text:lower(),1,true)~=nil end
+                    end) end
+                    hit.Activated:Connect(function() expand(not expanded) end)
+                    el:Set(o.Default,true);return el
+                end
+                function section:AddSlider(o)
+                    local el,frame,right=row(o,90)
+                    local amount=text(right,"",12,C.accent,UDim2.fromOffset(0,16),UDim2.new(1,0,0,24),true);amount.TextXAlignment=Enum.TextXAlignment.Right
+                    local track=make("TextButton",{Text="",AutoButtonColor=false,BorderSizePixel=0,BackgroundColor3=C.line,Position=UDim2.fromOffset(18,65),Size=UDim2.new(1,-36,0,5)},frame);round(track,4)
+                    local fill=make("Frame",{BackgroundColor3=C.accent,BorderSizePixel=0,Size=UDim2.fromScale(0,1)},track);round(fill,4)
+                    local knob=make("Frame",{BackgroundColor3=C.text,BorderSizePixel=0,AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(13,13),Position=UDim2.fromScale(0,0.5)},track);round(knob,9)
+                    local dragging=false
+                    function el:Set(v,silent)
+                        local step=o.Increment or 1;self.Value=math.clamp(math.round((tonumber(v) or o.Min)/step)*step,o.Min,o.Max)
+                        local ratio=(self.Value-o.Min)/math.max(o.Max-o.Min,1)
+                        fill.Size=UDim2.fromScale(ratio,1);knob.Position=UDim2.fromScale(ratio,0.5)
+                        amount.Text=tostring(self.Value)..(o.Suffix or "")
+                        if not silent and o.Callback then o.Callback(self.Value) end
+                    end
+                    local function update(x) el:Set(o.Min+math.clamp((x-track.AbsolutePosition.X)/math.max(track.AbsoluteSize.X,1),0,1)*(o.Max-o.Min)) end
+                    track.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=true;update(i.Position.X) end end)
+                    connect(Input.InputChanged,function(i) if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then update(i.Position.X) end end)
+                    connect(Input.InputEnded,function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end end)
+                    el:Set(o.Default,true);return el
+                end
+                function section:AddInput(o)
+                    local el,frame,right=row(o)
+                    local box=make("TextBox",{BackgroundColor3=C.bg,BorderSizePixel=0,Position=UDim2.fromOffset(0,15),Size=UDim2.new(1,0,0,35),
+                        Text=o.Default or "",PlaceholderText="Type here",TextColor3=C.text,TextSize=12,Font=Enum.Font.Gotham,ClearTextOnFocus=false},right);round(box,8)
+                    function el:Set(v,silent) self.Value=tostring(v or "");box.Text=self.Value;if not silent and o.Callback then o.Callback(self.Value) end end
+                    box.FocusLost:Connect(function() el:Set(box.Text) end);el:Set(o.Default,true);return el
+                end
+                function section:AddLabel(o) if type(o)=="string" then o={Title=o} end;local el=row(o);return el end
+                return section
+            end
+            return tab
+        end
+        visibility(true)
+        local startedAt=os.clock()
+        task.spawn(function()
+            while gui.Parent do
+                local source=pg:FindFirstChild("PelicanDungeonFarm")
+                local state=source and source:GetAttribute("CombatState")
+                local farm=source and source:GetAttribute("FarmStatus")
+                badge.Text=state=="stopped" and ((farm and farm~="Stopped") and "READY" or "IDLE") or "ACTIVE"
+                local elapsed=math.floor(os.clock()-startedAt)
+                runtime.Text=string.format("SESSION  %02d:%02d",math.floor(elapsed/60),elapsed%60)
+                task.wait(1)
+            end
+        end)
+        return window
+    end
+    return UI
+end)()
+
+-- King Legacy: MOB dungeon farming; starts paused.
+-- Uses equipped Tool activation. Quest acceptance is not included.
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+assert(game.GameId == 1451439645, "Open King Legacy first.")
+local playerGui = player:WaitForChild("PlayerGui", 10)
+assert(playerGui, "PlayerGui unavailable.")
+local previous = playerGui:FindFirstChild("PelicanDungeonFarm")
+if previous then previous:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "PelicanDungeonFarm"
+gui:SetAttribute("Build", "dungeon-recovery-4")
+gui.ResetOnSpawn = false
+gui.Parent = playerGui
+local panel = Instance.new("Frame")
+panel.Size = UDim2.fromOffset(360, 640)
+panel.Position = UDim2.new(0, 24, 0.5, -320)
+panel.BackgroundColor3 = Color3.fromRGB(15, 20, 29)
+panel.Parent = gui
+panel.Visible = false
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 14)
+corner.Parent = panel
+local border = Instance.new("UIStroke")
+border.Color = Color3.fromRGB(49, 77, 91)
+border.Parent = panel
+
+local function label(text, y, height)
+    local item = Instance.new("TextLabel")
+    item.Size = UDim2.new(1, -24, 0, height)
+    item.Position = UDim2.fromOffset(12, y)
+    item.BackgroundTransparency = 1
+    item.TextColor3 = Color3.fromRGB(235, 240, 250)
+    item.TextSize = 15
+    item.Font = Enum.Font.GothamMedium
+    item.TextWrapped = true
+    item.Text = text
+    item.Parent = panel
+    return item
+end
+label("PELICAN  /  DUNGEON", 10, 24)
+local filter = Instance.new("TextBox")
+filter.Size = UDim2.new(1, -24, 0, 34)
+filter.Position = UDim2.fromOffset(12, 42)
+filter.PlaceholderText = "Monster name (blank = nearest)"
+filter.Text = ""
+filter.ClearTextOnFocus = false
+filter.TextSize = 14
+filter.Parent = panel
+filter.BackgroundColor3 = Color3.fromRGB(28, 37, 49)
+filter.TextColor3 = Color3.fromRGB(235, 240, 250)
+filter.PlaceholderColor3 = Color3.fromRGB(140, 156, 172)
+filter.Font = Enum.Font.Gotham
+local inputCorner = Instance.new("UICorner")
+inputCorner.CornerRadius = UDim.new(0, 8)
+inputCorner.Parent = filter
+local status = label("Paused. Equip a melee weapon first.", 84, 48)
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.fromOffset(180, 36)
+toggle.Position = UDim2.fromOffset(12, 140)
+toggle.Text = "START"
+toggle.Parent = panel
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(94, 36)
+close.Position = UDim2.fromOffset(204, 140)
+close.Text = "CLOSE"
+close.Parent = panel
+for _, button in ipairs({toggle, close}) do
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 14
+    button.BorderSizePixel = 0
+    button.TextColor3 = Color3.fromRGB(235, 245, 250)
+    button.BackgroundColor3 = Color3.fromRGB(39, 51, 65)
+    local buttonCorner = Instance.new("UICorner")
+    buttonCorner.CornerRadius = UDim.new(0, 9)
+    buttonCorner.Parent = button
+end
+toggle.BackgroundColor3 = Color3.fromRGB(15, 130, 120)
+label("CFRAME  •  4 studs behind  •  M1", 184, 26)
+
+local resetLure
+local settings = {gather = false, spam = true, swap = false, attackInterval = 0, swapInterval = 0}
+settings.autoHaki = true
+settings.autoRace = false
+local raceNextUse = 0
+local raceInputPending = false
+local runRequested, nextRunRetry, dungeonMissingSince, completedAt = false, 0, nil, nil
+local restartAfterDeath = false
+local portalHoldConnection
+local platformPart, platformOffset, platformHoldFrame
+local hakiNextTry = {0, 0}
+local hakiCharacter
+local selectedM1 = {true, true, true} -- Sword, Fruit, Melee (slot order)
+local function selectionSet(values)
+    local result = {}
+    for key, value in pairs(values or {}) do
+        if type(key) == "number" then result[value] = true
+        elseif value == true then result[key] = true end
+    end
+    return result
+end
+settings.cycleMobs = true -- Built into dungeon START; suspended by Stop, dodge and wave waiting.
+settings.positionMode = "Behind"
+settings.positionStuds = 7
+settings.spawnBring = false
+local galeSweep = {running = false, generation = 0, status = "Ready: C -> sweep -> platform"}
+local galeFloorAttempts, galeLastFloor = {}, nil
+local cycleNextAt, cycleLast = 0, nil
+settings.bossDodge = true
+settings.dodgeHPPercent = 25
+settings.dodgeHeight = 100
+local DODGE_ORBIT_RADIUS, DODGE_HOP_INTERVAL = 80, 0.12
+local dodge = {active = false, quietSince = nil, nextScan = 0, threats = {}, character = nil}
+local dodgeStatus = "OFF | Attack-animation detection; lingering effects are not detected."
+local slots = {{name = "Weapon", key = 0x32}, {name = "Fruit", key = 0x31}, {name = "Melee", key = 0x33}}
+local settingConnections = {}
+local function settingButton(text, x, y, width)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.fromOffset(width, 32)
+    button.Position = UDim2.fromOffset(x, y)
+    button.BackgroundColor3 = Color3.fromRGB(39, 51, 65)
+    button.TextColor3 = Color3.fromRGB(235, 245, 250)
+    button.Font = Enum.Font.GothamMedium
+    button.TextSize = 13
+    button.Text = text
+    button.Parent = panel
+    local rounding = Instance.new("UICorner")
+    rounding.CornerRadius = UDim.new(0, 7)
+    rounding.Parent = button
+    return button
+end
+local spamButton = settingButton("M1 Spam: OFF", 12, 218, 162)
+local swapButton = settingButton("Auto Swap: OFF", 186, 218, 162)
+table.insert(settingConnections, spamButton.Activated:Connect(function()
+    settings.spam = not settings.spam
+    spamButton.Text = "M1 Spam: " .. (settings.spam and "ON" or "OFF")
+end))
+table.insert(settingConnections, swapButton.Activated:Connect(function()
+    settings.swap = not settings.swap
+    swapButton.Text = "Auto Swap: " .. (settings.swap and "ON" or "OFF")
+end))
+local function input(text, x, y, width, onChange)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.fromOffset(width, 30)
+    box.Position = UDim2.fromOffset(x, y)
+    box.BackgroundColor3 = Color3.fromRGB(28, 37, 49)
+    box.TextColor3 = Color3.fromRGB(235, 245, 250)
+    box.Font = Enum.Font.Gotham
+    box.TextSize = 13
+    box.ClearTextOnFocus = false
+    box.Text = text
+    box.Parent = panel
+    table.insert(settingConnections, box.FocusLost:Connect(function() onChange(box) end))
+end
+label("Swap keys: Weapon / Fruit / Melee", 256, 22)
+for i, slot in ipairs(slots) do
+    input(string.char(slot.key), 12 + (i - 1) * 116, 282, 104, function(box)
+        local key = string.upper(string.sub(box.Text, 1, 1))
+        if string.match(key, "^[A-Z0-9]$") then
+            slot.key = string.byte(key)
+            box.Text = key
+        else
+            box.Text = string.char(slot.key)
+        end
+    end)
+end
+local gatherButton = settingButton("OWNED MOBS: OFF", 12, 326, 336)
+table.insert(settingConnections, gatherButton.Activated:Connect(function()
+    settings.gather = not settings.gather
+    if resetLure then resetLure() end
+    gatherButton.Text =  "OWNED MOBS: " .. (settings.gather and "ON" or "OFF")
+end))
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local digitKeys = {Enum.KeyCode.Zero, Enum.KeyCode.One, Enum.KeyCode.Two,
+    Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six,
+    Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine}
+local function gameKey(down, code)
+    local key
+    if code >= 48 and code <= 57 then
+        key = digitKeys[code - 47]
+    elseif code >= 65 and code <= 90 then
+        key = Enum.KeyCode[string.char(code)]
+    end
+    assert(key, "Unsupported game key")
+    VirtualInputManager:SendKeyEvent(down, key, false, game)
+end
+
+local heldKey = nil
+local erebusCharge = {active = false}
+local erebusAfterGale = false
+local galeComboMobs = {}
+local stopErebusCharge
+local erebusRemotePending = 0
+local erebusReleaseUntil = 0
+local function releaseKey()
+    if heldKey then
+        local key = heldKey
+        heldKey = nil
+        gameKey(false, key)
+    end
+end
+local portalBusy = false
+local entryGeneration = 0
+local beginEntry
+local startOrResume
+local resumeRequested = false
+local selectionPending = false
+local nextSearch, nextMove, nextStatus = 0, 0, 0
+
+local enabled, alive = false, true
+local target = nil
+local wave = {floor = nil, seenEnemies = false, zeroSince = nil, waiting = false}
+local WAVE_PLATFORMS = {
+    [1] = CFrame.new(19985.3066, 14049.7539, 20035.291),
+    [2] = CFrame.new(19985.3066, 14397.7539, 20035.291),
+    [3] = CFrame.new(19986, 14725.2119, 20035.7266),
+    [4] = CFrame.new(19985.3066, 15094.7539, 20035.291),
+    [5] = CFrame.new(19985.3066, 15442.6055, 20035.291),
+}
+local function platformForWave(current)
+    return current and WAVE_PLATFORMS[current.floor] or nil
+end
+local lastHealth, lastDamage = 0, 0
+local observedCharacter = nil
+local connections = settingConnections
+local function stopMovement()
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if humanoid and root and root:IsA("BasePart") then
+        humanoid:MoveTo(root.Position)
+    end
+end
+local function pause(message)
+    if stopErebusCharge then stopErebusCharge() end
+    if portalHoldConnection then portalHoldConnection:Disconnect(); portalHoldConnection = nil end
+    galeSweep.generation = galeSweep.generation + 1
+    dodge.active, dodge.quietSince, dodge.nextScan = false, nil, 0
+    if resetLure then resetLure() end
+    entryGeneration = entryGeneration + 1
+    portalBusy = false
+    enabled = false
+    releaseKey()
+    target = nil
+    toggle.Text = "START"
+    toggle.BackgroundColor3 = Color3.fromRGB(15, 130, 120)
+    status.Text = message
+    stopMovement()
+end
+table.insert(connections, toggle.Activated:Connect(function()
+    if enabled or portalBusy then
+        resumeRequested = enabled or resumeRequested
+        pause("Stopped. START resumes the current dungeon.")
+    elseif startOrResume then
+        startOrResume()
+    end
+end))
+table.insert(connections, close.Activated:Connect(function()
+    gui:Destroy()
+end))
+table.insert(connections, gui.Destroying:Connect(function()
+    if stopErebusCharge then stopErebusCharge() end
+    alive = false
+    enabled = false
+    releaseKey()
+    stopMovement()
+    for _, connection in ipairs(connections) do connection:Disconnect() end
+end))
+
+
+local skillKeys = {{"Z", "X"}, {"Z", "X", "C", "V", "B", "E"}, {"Z", "X", "C", "V", "E"}}
+local selectedSkills = {{}, {}, {}}
+for group, keys in ipairs(skillKeys) do
+    for _, key in ipairs(keys) do selectedSkills[group][key] = true end
+end
+local skillQueue, skillPosition = {}, 1
+local skillEquipPending = false
+label("SKILLS  /  enable only the keys you want", 430, 24)
+for group, slot in ipairs(slots) do
+    local title = label(slot.name, 461 + (group - 1) * 37, 30)
+    title.Size = UDim2.fromOffset(76, 30)
+    title.TextSize = 12
+    for keyIndex, key in ipairs(skillKeys[group]) do
+        local button = settingButton(key, 94 + (keyIndex - 1) * 50, 461 + (group - 1) * 37, 44)
+        table.insert(connections, button.Activated:Connect(function()
+            selectedSkills[group][key] = not selectedSkills[group][key]
+            button.BackgroundColor3 = selectedSkills[group][key]
+                and Color3.fromRGB(15, 130, 120) or Color3.fromRGB(39, 51, 65)
+            skillQueue = {}
+            skillPosition = 1
+            skillEquipPending = false
+        end))
+    end
+end
+local portalButton = settingButton("ENTER PORTAL + VOTE HARD", 12, 582, 336)
+local function detectPortal()
+    local named = workspace:FindFirstChild("Dungeon")
+    if named and named:IsA("BasePart") then return named end
+    local island = workspace:FindFirstChild("Island")
+    local land = island and island:FindFirstChild("Land of Detention")
+    local location = land and land:FindFirstChild("DungeonLocation")
+    if location and location:IsA("BasePart") then return location end
+    return nil
+end
+
+local function visibleGui(item)
+    local node = item
+    while node and node ~= playerGui do
+        if node:IsA("GuiObject") and not node.Visible then return false end
+        if node:IsA("ScreenGui") and not node.Enabled then return false end
+        node = node.Parent
+    end
+    return item:IsA("GuiObject") and item.AbsoluteSize.X > 0 and item.AbsoluteSize.Y > 0
+end
+local function hardButton()
+    -- This only detects the visible choice; selection uses the supplied remote.
+    for _, item in ipairs(playerGui:GetDescendants()) do
+        if (item:IsA("TextLabel") or item:IsA("TextButton"))
+            and (string.find(item.Text, "Crustacean Cataclysm", 1, true)
+            or string.find(item.Text, "Hard Mode", 1, true))
+            and visibleGui(item) then
+            return item
+        end
+    end
+    return nil
+end
+local function portalCountdown()
+    local portal = workspace:FindFirstChild("Dungeon")
+    local billboard = portal and portal:FindFirstChild("BillboardGui")
+    local timeLabel = billboard and billboard:FindFirstChild("Time")
+    if not timeLabel or not timeLabel:IsA("TextLabel") then return nil end
+    local text = string.gsub(timeLabel.Text, "<[^>]*>", "")
+    local minutes, seconds = string.match(text, "^%s*(%d+):(%d+)%s*$")
+    if minutes then
+        local minuteValue, secondValue = tonumber(minutes), tonumber(seconds)
+        if minuteValue and secondValue then return minuteValue * 60 + secondValue end
+        return nil
+    end
+    local value = string.match(text, "^%s*(%d+%.?%d*)%s*[sS]?%s*$")
+    return value and tonumber(value) or nil
+end
+
+local function waitForHardVote(generation)
+    -- This deadline only bounds a stalled entry; it is not a portal countdown.
+    local deadline = os.clock() + 120
+    local lastText = nil
+    while alive and entryGeneration == generation and os.clock() < deadline do
+        local button = hardButton()
+        if button then
+            if selectionPending then return false end
+            local chest = game:GetService("ReplicatedStorage"):FindFirstChild("Chest")
+            local remotes = chest and chest:FindFirstChild("Remotes")
+            local functions = remotes and remotes:FindFirstChild("Functions")
+            local remote = functions and functions:FindFirstChild("SelectDungeon")
+            assert(remote and remote:IsA("RemoteFunction"), "SelectDungeon RemoteFunction unavailable")
+            selectionPending = true
+            local finished, callOK, response = false, false, nil
+            task.spawn(function()
+                callOK, response = pcall(function() return remote:InvokeServer("Hard") end)
+                finished = true
+                selectionPending = false
+            end)
+            local responseDeadline = os.clock() + 15
+            while alive and entryGeneration == generation and not finished
+                and os.clock() < responseDeadline do task.wait(0.1) end
+            if not alive or entryGeneration ~= generation then return false end
+            if not finished then
+                status.Text = "Hard request pending. No automatic retry."
+                return false
+            end
+            if not callOK or response == false then
+                status.Text = "Hard request failed: " .. tostring(response)
+                return false
+            end
+            status.Text = "Hard request sent. Waiting for dungeon start..."
+            return true
+        end
+        local remaining = portalCountdown()
+        local message
+        if remaining == nil then
+            message = "Portal timer unavailable. Watching for difficulty choices..."
+        elseif remaining <= 0 then
+            message = "Portal countdown finished. Waiting for difficulty choices..."
+        else
+            message = string.format("Portal timer: %gs (live)", remaining)
+        end
+        if message ~= lastText then
+            status.Text = message
+            lastText = message
+        end
+        task.wait(0.25)
+    end
+    if alive and entryGeneration == generation then status.Text = "Hard choice not found. Press START to retry." end
+    return false
+end
+beginEntry = function()
+    if portalBusy then return end
+    if selectionPending then status.Text = "Previous Hard request is still pending."; return end
+    resumeRequested = false
+    wave = {floor = nil, seenEnemies = false, zeroSince = nil, waiting = false}
+    pause("Detecting dungeon portal...")
+    completedAt, dungeonMissingSince = nil, nil
+    galeFloorAttempts, galeLastFloor = {}, nil
+    erebusAfterGale = false
+    portalBusy = true
+    local generation = entryGeneration
+    toggle.Text = "STOP"
+    toggle.BackgroundColor3 = Color3.fromRGB(178, 65, 79)
+    task.spawn(function()
+        local ok, err = pcall(function()
+            local character = player.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            assert(root and root:IsA("BasePart"), "Character root unavailable")
+            local portal = detectPortal()
+
+            if not alive or entryGeneration ~= generation then return end
+            -- Offset measured at the user's confirmed portal standing position.
+            local fallback = CFrame.new(10961.4277, 130.900055, 1250.91406,
+                -0.999611616, 0, 0.027879307, 0, 1, 0, -0.027879307, 0, -0.999611616)
+            local portalFrame = portal and portal.CFrame or fallback
+            local destination = portalFrame * CFrame.new(1.2468164, 2.9593201, -1.1824371)
+            if not hardButton() then
+                root.CFrame = destination
+                portalHoldConnection = RunService.Heartbeat:Connect(function()
+                    local h = character:FindFirstChildOfClass("Humanoid")
+                    if not alive or not runRequested or entryGeneration ~= generation or not root.Parent
+                        or not h or h.Health <= 0 or hardButton()
+                        or (root.Position - destination.Position).Magnitude > 150 then
+                        if portalHoldConnection then portalHoldConnection:Disconnect(); portalHoldConnection = nil end
+                        return
+                    end
+                    root.CFrame = destination
+                    root.AssemblyLinearVelocity = Vector3.zero
+                    root.AssemblyAngularVelocity = Vector3.zero
+                end)
+            end
+            -- Do not disturb an existing queue or an already-open vote.
+            if not hardButton() and (root.Position - destination.Position).Magnitude > 8 then
+                root.CFrame = destination
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.AssemblyAngularVelocity = Vector3.zero
+                status.Text = "Moved to portal. Reading live countdown..."
+                task.wait(0.4)
+                if alive and entryGeneration == generation and root.Parent
+                    and not hardButton() and (root.Position - destination.Position).Magnitude > 15 then
+                    status.Text = "Portal movement did not hold."
+                    return
+                end
+            end
+            if not alive or entryGeneration ~= generation then return end
+            if not waitForHardVote(generation) then return end
+            local deadline = os.clock() + 90
+            task.wait(1)
+            while alive and entryGeneration == generation and os.clock() < deadline do
+                local dungeonUI = playerGui:FindFirstChild("DungeonUI")
+                local dungeonFrame = dungeonUI and dungeonUI:FindFirstChild("DungeonFrame")
+                if dungeonFrame and visibleGui(dungeonFrame) and not hardButton() then
+                    observedCharacter = player.Character
+                    if observedCharacter then
+                        enabled = true
+                        target = nil
+                        lastDamage = os.clock()
+                        status.Text = "Dungeon detected. Farming started."
+                        return
+                    end
+                end
+                task.wait(1)
+            end
+            if alive and entryGeneration == generation then
+                status.Text = "Dungeon start not detected. Press START to retry."
+            end
+        end)
+        if entryGeneration == generation then
+            if portalHoldConnection then portalHoldConnection:Disconnect(); portalHoldConnection = nil end
+            portalBusy = false
+            if not enabled then toggle.Text = "START" end
+            if not ok and alive then status.Text = tostring(err) end
+        end
+    end)
+end
+ table.insert(connections, portalButton.Activated:Connect(function()
+    if not portalBusy then beginEntry() end
+end))
+local function hasSkills()
+    for index, group in ipairs(selectedSkills) do
+        for _, key in ipairs(skillKeys[index]) do if group[key] then return true end end
+    end
+    return false
+end
+local attackFields = {"SwordName", "DFName", "FightingStyle"}
+local attackPrefixes = {"SW_", "DF_", "FS_"}
+local attackPending = {}
+local attackState = {workers={}, retryAt={}}
+local function recoverAttackRequests(now)
+    for group, started in pairs(attackPending) do
+        if now - started >= 4 then
+            local worker = attackState.workers[group]
+            if worker then pcall(task.cancel, worker) end
+            attackState.workers[group], attackPending[group] = nil, nil
+            attackState.retryAt[group] = now + 1
+            warn("[Pelican Recovery] M1 response timed out for group " .. group .. "; released local wait.")
+        end
+    end
+end
+local function awaitingAttackReply()
+    local now = os.clock()
+    for _, started in pairs(attackPending) do
+        if now - started < 1.5 then return true end
+    end
+    return false
+end
+local function gameAttack(group)
+    if not selectedM1[group] then return end
+    if not alive or not enabled or galeSweep.running then return end
+    local stats = player:FindFirstChild("PlayerStats")
+    local nameValue = stats and stats:FindFirstChild(attackFields[group])
+    if not nameValue or not nameValue:IsA("StringValue")
+        or nameValue.Value == "" or nameValue.Value == "None" then
+        status.Text = "No equipped " .. slots[group].name .. " found."
+        return
+    end
+    if attackPending[group] or os.clock() < (attackState.retryAt[group] or 0) then return end
+    local chest = game:GetService("ReplicatedStorage"):FindFirstChild("Chest")
+    local remotes = chest and chest:FindFirstChild("Remotes")
+    local functions = remotes and remotes:FindFirstChild("Functions")
+    local remote = functions and functions:FindFirstChild("SkillAction")
+    if not remote or not remote:IsA("RemoteFunction") then
+        status.Text = "SkillAction unavailable."
+        return
+    end
+    local enemyRoot = target and target:FindFirstChild("HumanoidRootPart")
+    if not enemyRoot or not enemyRoot:IsA("BasePart") then return end
+    local actionId = attackPrefixes[group] .. nameValue.Value .. "_M1"
+    local request = os.clock()
+    attackPending[group] = request
+    local worker = task.spawn(function()
+        local ok, err = pcall(function()
+            if not alive or not enabled or galeSweep.running or not selectedM1[group] then return end
+            local currentTarget = target
+            local aimRoot = currentTarget and currentTarget:FindFirstChild("HumanoidRootPart")
+            local aimHumanoid = currentTarget and currentTarget:FindFirstChildOfClass("Humanoid")
+            local mobFolder = workspace:FindFirstChild("MOB")
+            local worldTarget = settings.world and settings.world.running and settings.world.validMob(currentTarget)
+            if not currentTarget or (not worldTarget and (not mobFolder or not currentTarget:IsDescendantOf(mobFolder)))
+                or Players:GetPlayerFromCharacter(currentTarget)
+                or not aimRoot or not aimRoot:IsA("BasePart")
+                or not aimHumanoid or aimHumanoid.Health <= 0 then return end
+            local character = player.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            if root and root:IsA("BasePart") then
+                local facing = aimRoot.Position
+                if (facing - root.Position).Magnitude > 0.1 then
+                    local direction = (facing - root.Position).Unit
+                    local up = math.abs(direction.Y) > 0.98 and Vector3.zAxis or Vector3.yAxis
+                    root.CFrame = CFrame.lookAt(root.Position, facing, up)
+                end
+            end
+            local hit = aimRoot.CFrame
+            attackState.lastIssued = os.clock()
+            if group == 3 then
+                remote:InvokeServer(actionId)
+            else
+                remote:InvokeServer(actionId, {MouseHit = hit})
+            end
+        end)
+        if attackPending[group] == request then
+            attackPending[group], attackState.workers[group] = nil, nil
+        end
+        if not ok and alive then
+            skillQueue, skillPosition, skillEquipPending = {}, 1, false
+            warn("[PelicanDungeonFarm]", actionId, err)
+        end
+    end)
+    if attackPending[group] == request then attackState.workers[group] = worker end
+end
+
+local combatEquipped, combatCharacter
+local equipRequest = {group = nil, started = 0, nextTry = 0}
+local function ensureCombatEquipped(group)
+    local character = player.Character
+    local h = character and character:FindFirstChildOfClass("Humanoid")
+    local stats = player:FindFirstChild("PlayerStats")
+    local value = stats and stats:FindFirstChild(attackFields[group])
+    local name = value and value.Value
+    if not character or not h or h.Health <= 0 or not name or name == "" then return "missing" end
+    local tool = character:FindFirstChild(name)
+    if tool and tool:IsA("Tool") then
+        combatEquipped, combatCharacter = group, character
+        equipRequest.group = nil
+        return "ready"
+    end
+    combatEquipped = nil
+    local backpack = player:FindFirstChildOfClass("Backpack")
+    tool = backpack and backpack:FindFirstChild(name)
+    if not tool or not tool:IsA("Tool") then return "missing" end
+    local now = os.clock()
+    if equipRequest.group ~= group or equipRequest.character ~= character then
+        equipRequest = {group = group, character = character, started = now, nextTry = 0}
+    end
+    if now - equipRequest.started >= 1 then
+        equipRequest.group = nil
+        return "missing" -- Skip this action, try the group again on the next queue pass.
+    end
+    if now >= equipRequest.nextTry then
+        equipRequest.nextTry = now + 0.2
+        releaseKey()
+        pcall(function() h:EquipTool(tool) end)
+        if tool.Parent == character then
+            combatEquipped, combatCharacter = group, character
+            equipRequest.group = nil
+            return "ready"
+        end
+    end
+    return "waiting"
+end
+local function isErebusFruit()
+    local stats = player:FindFirstChild("PlayerStats")
+    local fruit = stats and stats:FindFirstChild("DFName")
+    return fruit and string.lower(tostring(fruit.Value)) == "erebuserebus"
+end
+local function galeClusterAim(members)
+    local living = {}
+    for _, model in ipairs(members or {}) do
+        local h = model:FindFirstChildOfClass("Humanoid")
+        local part = model:FindFirstChild("HumanoidRootPart")
+        if model:IsDescendantOf(workspace) and h and h.Health > 0 and part and part:IsA("BasePart") then
+            table.insert(living, {model = model, position = part.Position})
+        end
+    end
+    local best, count = nil, 0
+    for _, candidate in ipairs(living) do
+        local nearby = 0
+        for _, other in ipairs(living) do
+            if (other.position-candidate.position).Magnitude <= 30 then nearby += 1 end
+        end
+        if nearby > count then best, count = candidate, nearby end
+    end
+    if not best then return nil end
+    local center, total = Vector3.zero, 0
+    for _, other in ipairs(living) do
+        if (other.position-best.position).Magnitude <= 30 then center += other.position; total += 1 end
+    end
+    return best.model, CFrame.new(center / total)
+end
+local erebusNextProbe = 0
+local function skillCooldownReady(frameName, key)
+    local ui = playerGui:FindFirstChild("SkillCooldown")
+    local fruit = ui and ui:FindFirstChild(frameName)
+    local e = fruit and fruit:FindFirstChild(key)
+    local locked = e and e:FindFirstChild("Locked")
+    local frame = e and e:FindFirstChild("Frame")
+    local bar = frame and frame:FindFirstChild("Frame")
+    if not bar or not bar:IsA("GuiObject") then return false end
+    if locked and locked:IsA("GuiObject") and locked.Visible then return false end
+    return bar.Size.X.Scale <= 0.001 and bar.Size.X.Offset <= 0
+end
+local function erebusEReady()
+    return os.clock() >= erebusNextProbe and skillCooldownReady("DFFrame", "E")
+end
+local function galeCastActive()
+    local character = player.Character
+    local h = character and character:FindFirstChildOfClass("Humanoid")
+    local animator = h and h:FindFirstChildOfClass("Animator")
+    if animator then
+        for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+            local id = track.Animation and string.match(track.Animation.AnimationId, "%d+")
+            if track.IsPlaying and (id == "89643489713484" or id == "86764507164223") then return true end
+        end
+    end
+    return false
+end
+stopErebusCharge = function()
+    local session = erebusCharge
+    if not session.active then return end
+    session.active = false
+    if not session.downSent or session.upSent then return end
+    session.upSent = true
+    erebusReleaseUntil = os.clock() + 0.35
+    erebusNextProbe = os.clock() + 1 -- Allow the replicated cooldown bar to appear.
+    local er = session.target and session.target:FindFirstChild("HumanoidRootPart")
+    local hit = er and er:IsDescendantOf(workspace) and er.CFrame or session.lastHit
+    if session.members then
+        local _, clusterHit = galeClusterAim(session.members)
+        hit = clusterHit or session.lastHit
+    end
+    erebusRemotePending += 1
+    task.spawn(function()
+        local ok, err = pcall(function()
+            session.remote:InvokeServer("DF_ErebusErebus_E", {MouseHit = hit, Type = "Up"})
+        end)
+        erebusRemotePending -= 1
+        if not ok then warn("[Pelican Erebus] Up failed: " .. tostring(err)) end
+    end)
+    task.delay(0.6, function()
+        if alive and player.Character == session.character and isErebusFruit()
+            and skillCooldownReady("DFFrame", "E") then
+            erebusNextProbe = math.max(erebusNextProbe, os.clock() + 3)
+            warn("[Pelican Erebus] E cooldown did not start after Up; cast unconfirmed. Continuing combat.")
+        end
+    end)
+end
+local function updateErebusCharge()
+    if not erebusCharge.active then return false end
+    local character = player.Character
+    local h = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local enemy = erebusCharge.target
+    local clusterHit
+    if erebusCharge.members then
+        enemy, clusterHit = galeClusterAim(erebusCharge.members)
+        erebusCharge.target = enemy
+    end
+    local eh = enemy and enemy:FindFirstChildOfClass("Humanoid")
+    local er = enemy and enemy:FindFirstChild("HumanoidRootPart")
+    local valid = alive and enabled and character == erebusCharge.character
+        and h and h.Health > 0 and root and er and er:IsDescendantOf(workspace)
+        and eh and eh.Health > 0 and selectedSkills[2].E and isErebusFruit()
+        and not UserInputService:GetFocusedTextBox()
+    if not valid or os.clock() >= erebusCharge.releaseAt then
+        stopErebusCharge()
+        if valid and not dodge.active then
+            local destination = settings.positionMode == "Above"
+                and er.Position + Vector3.new(0, settings.positionStuds, 0)
+                or (er.CFrame * CFrame.new(0, 0, settings.positionStuds)).Position
+            root.CFrame = CFrame.lookAt(destination, er.Position,
+                settings.positionMode == "Above" and Vector3.zAxis or Vector3.yAxis)
+            root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+            target = enemy
+        end
+        nextMove, nextSearch, cycleNextAt = 0, 0, 0
+        return false -- Resume the normal attack loop in this update.
+    end
+    -- Stay near the target during equipment settling; ascend only when Down is dispatched.
+    if not erebusCharge.downSent then return true end
+    local hit = clusterHit or er.CFrame
+    root.CFrame = CFrame.lookAt(hit.Position + Vector3.new(0, 100, 0), hit.Position, Vector3.zAxis)
+    erebusCharge.lastHit = hit
+    root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+    lastDamage = os.clock()
+    status.Text = "Erebus E: charging above target (1s)."
+    return true
+end
+local function startErebusCharge(members)
+    if erebusRemotePending > 0 or erebusCharge.active or not erebusEReady() or galeCastActive() then return end
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local er = target and target:FindFirstChild("HumanoidRootPart")
+    local eh = target and target:FindFirstChildOfClass("Humanoid")
+    local h = character and character:FindFirstChildOfClass("Humanoid")
+    if not h or h.Health <= 0 or not root or not er or not eh or eh.Health <= 0
+        or not selectedSkills[2].E or not isErebusFruit() then return end
+    local chest = game:GetService("ReplicatedStorage"):FindFirstChild("Chest")
+    local remotes = chest and chest:FindFirstChild("Remotes")
+    local functions = remotes and remotes:FindFirstChild("Functions")
+    local remote = functions and functions:FindFirstChild("SkillAction")
+    if not remote or not remote:IsA("RemoteFunction") then return end
+    releaseKey()
+    local session = {active = true, character = character, target = target,
+        remote = remote, lastHit = er.CFrame, releaseAt = os.clock() + 2, members = members}
+    erebusCharge = session
+    erebusAfterGale = false
+    updateErebusCharge()
+    if not session.active then return end
+    erebusRemotePending += 1
+    task.spawn(function()
+        local ok, err = pcall(function()
+            task.wait(0.2)
+            if not session.active or erebusCharge ~= session then return end
+            if not alive or not enabled or player.Character ~= character or h.Health <= 0
+                or not selectedSkills[2].E or not isErebusFruit() or not erebusEReady()
+                or UserInputService:GetFocusedTextBox() or dodge.active or galeCastActive()
+                or ensureCombatEquipped(2) ~= "ready" then
+                session.active = false
+                return
+            end
+            session.downSent = true
+            session.releaseAt = os.clock() + 1
+            updateErebusCharge()
+            if not session.active then return end
+            remote:InvokeServer("DF_ErebusErebus_E", {MouseHit = session.lastHit, Type = "Down"})
+        end)
+        erebusRemotePending -= 1
+        if not ok then
+            if erebusCharge == session then stopErebusCharge() end
+            warn("[Pelican Erebus] Down failed: " .. tostring(err))
+        end
+    end)
+end
+-- Visit selected equipment groups fairly. M1 runs independently of each
+-- group's skill cursor, so a long list of skills cannot postpone its next M1.
+local combatScheduler = {group = 1, cursor = {1, 1, 1}, attempted = {{}, {}, {}}, wantSkill = {}, inputUntil = 0}
+local cooldownFrames = {"SWFrame", "DFFrame", "FSFrame"}
+local function generalSkillReady(group, key, now)
+    local ui = playerGui:FindFirstChild("SkillCooldown")
+    local panel = ui and ui:FindFirstChild(cooldownFrames[group])
+    local button = panel and panel:FindFirstChild(key)
+    local locked = button and button:FindFirstChild("Locked")
+    if locked and locked:IsA("GuiObject") and locked.Visible then return false end
+    local frame = button and button:FindFirstChild("Frame")
+    local bar = frame and frame:FindFirstChild("Frame")
+    local known = bar and bar:IsA("GuiObject")
+    if known and (bar.Size.X.Scale > 0.001 or bar.Size.X.Offset > 0) then return false end
+    local last = combatScheduler.attempted[group][key]
+    -- Give replicated cooldowns time to appear; unavailable UI gets a bounded probe.
+    return not last or now - last >= (known and 0.25 or 1)
+end
+local function nextReadySkill(group, now)
+    local keys = skillKeys[group]
+    local stats = player:FindFirstChild("PlayerStats")
+    local style = stats and stats:FindFirstChild("FightingStyle")
+    for offset = 0, #keys - 1 do
+        local index = (combatScheduler.cursor[group] + offset - 1) % #keys + 1
+        local key = keys[index]
+        local comboC = group == 3 and key == "C" and style and style.Value == "Gale Fist"
+        if selectedSkills[group][key] and not comboC and generalSkillReady(group, key, now) then
+            return key, index
+        end
+    end
+end
+local function selectedSkillStep(m1Only)
+    -- The sweep owns input only while actually running, not for an animation's tail.
+    if galeSweep.running or erebusCharge.active or os.clock() < erebusReleaseUntil then return end
+    if combatCharacter ~= player.Character then
+        combatCharacter, combatEquipped = player.Character, nil
+        combatScheduler = {group = 1, cursor = {1, 1, 1}, attempted = {{}, {}, {}}, wantSkill = {}, inputUntil = 0}
+    end
+    local now = os.clock()
+    recoverAttackRequests(now)
+    -- Selected M1 groups issue independent requests in the same scheduler tick.
+    -- One outstanding request per group prevents unbounded remote queues.
+    for group = 1, 3 do
+        if selectedM1[group] then gameAttack(group) end
+    end
+    if m1Only then return end
+    if now < combatScheduler.inputUntil then return end
+    for _ = 1, 3 do
+        local group = combatScheduler.group
+        local m1Ready = false -- M1 is dispatched independently above.
+        local key, index
+        if not m1Only then key, index = nextReadySkill(group, now) end
+        if m1Ready or key then
+            local equipState = ensureCombatEquipped(group)
+            if equipState == "waiting" then return end
+            if equipState == "ready" then
+                if m1Ready and (not key or not combatScheduler.wantSkill[group]) then
+                    gameAttack(group)
+                    if key then
+                        combatScheduler.wantSkill[group] = true
+                        combatScheduler.inputUntil = now + 0.06
+                        return
+                    end
+                end
+                if key then
+                    combatScheduler.wantSkill[group] = false
+                    combatScheduler.attempted[group][key] = now
+                    combatScheduler.cursor[group] = index % #skillKeys[group] + 1
+                    heldKey = string.byte(key)
+                    gameKey(true, heldKey)
+                    attackState.lastIssued = now
+                    combatScheduler.inputUntil = now + 0.1
+                end
+                combatScheduler.group = group % 3 + 1
+                return
+            end
+        end
+        combatScheduler.group = group % 3 + 1
+    end
+end
+
+local dungeonMobs, cachedMobContainer = {}, nil
+local nextMobScan = 0
+local mobIndex, mobDirty, mobAdded, mobRemoved = {}, true, nil, nil
+local function disconnectMobIndex()
+    if mobAdded then mobAdded:Disconnect(); mobAdded = nil end
+    if mobRemoved then mobRemoved:Disconnect(); mobRemoved = nil end
+end
+gui.Destroying:Connect(disconnectMobIndex)
+local function getDungeonMobs()
+    local container = workspace:FindFirstChild("MOB")
+    if container ~= cachedMobContainer then
+        disconnectMobIndex()
+        cachedMobContainer, mobIndex, mobDirty = container, {}, true
+        if container then
+            local function add(object)
+                if object:IsA("Humanoid") and object.Parent and object.Parent:IsA("Model") then
+                    local model = object.Parent
+                    if not Players:GetPlayerFromCharacter(model) then
+                        mobIndex[model], mobDirty = object, true
+                    end
+                end
+            end
+            mobAdded = container.DescendantAdded:Connect(add)
+            mobRemoved = container.DescendantRemoving:Connect(function(object)
+                if object:IsA("Humanoid") then
+                    local model = object.Parent
+                    if model and mobIndex[model] == object then mobIndex[model], mobDirty = nil, true end
+                elseif mobIndex[object] then mobIndex[object], mobDirty = nil, true end
+            end)
+            for _, object in ipairs(container:GetDescendants()) do add(object) end
+        end
+    end
+    if mobDirty then
+        mobDirty, dungeonMobs = false, {}
+        for model, h in pairs(mobIndex) do
+            if container and h.Parent == model and model:IsDescendantOf(container) then
+                table.insert(dungeonMobs, model)
+            else mobIndex[model] = nil end
+        end
+    end
+    return dungeonMobs
+end
+
+local function nearest(root)
+    local container = workspace:FindFirstChild("MOB")
+    if not container then return nil end
+    local best, bestDistance = nil, 600
+    local needle = string.lower(filter.Text)
+    for _, model in ipairs(getDungeonMobs()) do
+        if model:IsA("Model") and not Players:GetPlayerFromCharacter(model)
+            and (needle == "" or string.find(string.lower(model.Name), needle, 1, true)) then
+            local humanoid = model:FindFirstChildOfClass("Humanoid")
+            local part = model:FindFirstChild("HumanoidRootPart")
+            if humanoid and humanoid.Health > 0 and part and part:IsA("BasePart") then
+                local distance = (root.Position - part.Position).Magnitude
+                if distance < bestDistance then
+                    best, bestDistance = model, distance
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function pickNextCycle(items, previous, eligible)
+    local start = 0
+    for index, item in ipairs(items) do
+        if item == previous then start = index; break end
+    end
+    for offset = 1, #items do
+        local item = items[(start + offset - 1) % #items + 1]
+        if eligible(item) then return item end
+    end
+    return nil
+end
+
+local function mobPositionFrame(enemyFrame, mode, studs)
+    if mode == "Above" then
+        local position = enemyFrame.Position + Vector3.new(0, studs, 0)
+        -- A horizontal up vector avoids the vertical lookAt singularity.
+        return CFrame.lookAt(position, enemyFrame.Position, Vector3.zAxis)
+    end
+    local position = (enemyFrame * CFrame.new(0, 0, studs)).Position
+    return CFrame.lookAt(position, enemyFrame.Position, enemyFrame.UpVector)
+end
+
+local function cycleMobStep(root)
+    local now = os.clock()
+    if now < cycleNextAt then return end
+    cycleNextAt = now + 0.1 -- One target hop per 0.1s; no catch-up bursts.
+    local container = workspace:FindFirstChild("MOB")
+    local needle = string.lower(filter.Text)
+    local function eligible(model)
+        if not model then return false end
+        if not container or not model:IsDescendantOf(container)
+            or Players:GetPlayerFromCharacter(model) then return false end
+        if needle ~= "" and not string.find(string.lower(model.Name), needle, 1, true) then return false end
+        local h = model:FindFirstChildOfClass("Humanoid")
+        local part = model:FindFirstChild("HumanoidRootPart")
+        if model:GetAttribute("DungeonEnemy") == true and h and h.Health > 0
+            and part and part:IsA("BasePart") then
+            local platform = WAVE_PLATFORMS[wave.floor]
+            if platform and math.abs(part.Position.Y-platform.Position.Y) < 160 then return true end
+            -- Floor labels can lag behind the moving platform; accept nearby live NPCs too.
+            if math.abs(part.Position.Y-root.Position.Y) <= 200 then
+                return (part.Position-root.Position).Magnitude <= 600
+            end
+        end
+        return h ~= nil and h.Health > 0 and part ~= nil and part:IsA("BasePart")
+            and (part.Position - root.Position).Magnitude <= 600
+    end
+    local previous = target
+    local chosen = pickNextCycle(getDungeonMobs(), cycleLast, eligible)
+    target = chosen
+    if not chosen then return end
+    cycleLast = chosen
+    local part = chosen:FindFirstChild("HumanoidRootPart")
+    local h = chosen:FindFirstChildOfClass("Humanoid")
+    root.CFrame = mobPositionFrame(part.CFrame, settings.positionMode, settings.positionStuds)
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+    if chosen ~= previous then lastHealth, lastDamage = h.Health, now end
+end
+
+
+-- Movement remains independent of remote replies and the ordinary attack loop.
+local movementCheckAt, movementWarnAt = 0, 0
+table.insert(connections, RunService.Heartbeat:Connect(function()
+    local now = os.clock()
+    if now < movementCheckAt then return end
+    movementCheckAt = now + 0.1
+    if not alive or not enabled or not runRequested or not settings.cycleMobs
+        or portalBusy or wave.waiting or galeSweep.running or erebusCharge.active
+        or dodge.active or UserInputService:GetFocusedTextBox() then return end
+    local character = player.Character
+    local h = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not h or h.Health <= 0 or not root or not root:IsA("BasePart") then return end
+    local ok, err = pcall(cycleMobStep, root)
+    if not ok and now >= movementWarnAt then
+        movementWarnAt = now + 5
+        warn("[Pelican Movement] " .. tostring(err))
+    end
+end))
+local nextWaveRead, cachedWave = 0, nil
+local function readWaveStatus()
+    local ui = playerGui:FindFirstChild("DungeonUI")
+    local dungeon = ui and ui:FindFirstChild("DungeonFrame")
+    local frame = dungeon and dungeon:FindFirstChild("Frame")
+    if not frame or not dungeon:IsA("GuiObject") or not dungeon.Visible
+        or (ui:IsA("ScreenGui") and not ui.Enabled) then return nil end
+    local enemiesFrame = frame:FindFirstChild("EnemiesFrame")
+    local floorsFrame = frame:FindFirstChild("FloorsFrame")
+    local enemiesLabel = enemiesFrame and enemiesFrame:FindFirstChild("TextLabel")
+    local floorLabel = floorsFrame and floorsFrame:FindFirstChild("TextLabel")
+    if not enemiesLabel or not floorLabel or not enemiesLabel:IsA("TextLabel")
+        or not floorLabel:IsA("TextLabel") then return nil end
+    local current, total = string.match(floorLabel.Text, "(%d+)%s*/%s*(%d+)")
+    local enemies = tonumber(string.match(enemiesLabel.Text, "^%s*(%d+)%s*$"))
+    if not current or not total or not enemies then return nil end
+    return {floor = tonumber(current), total = tonumber(total), enemies = enemies}
+end
+local function waveStatus()
+    local now = os.clock()
+    if now >= nextWaveRead then
+        nextWaveRead = now + 0.1
+        cachedWave = readWaveStatus()
+    end
+    return cachedWave
+end
+
+-- Lightweight per-floor timings in Lynx output; no added on-screen labels.
+local dungeonTiming = {floor = nil, last = nil, active = 0, dodge = 0, waiting = 0, reported = false}
+local function reportDungeonTiming(reason)
+    local timing = dungeonTiming
+    if not timing.floor then return end
+    print(string.format("[Pelican Timing] %s | Wave %d: active %.1fs | dodge %.1fs | platform/wait %.1fs | last target %s | last HP %.0f",
+        reason, timing.floor, timing.active, timing.dodge, timing.waiting, timing.target or "none", timing.hp or 0))
+end
+local function recordDungeonTiming(current)
+    if not current then dungeonTiming.last = nil; return end
+    local now = os.clock()
+    local timing = dungeonTiming
+    if current.floor ~= timing.floor or (timing.reported and not completedAt) then
+        if timing.floor and not timing.reported then reportDungeonTiming("floor changed") end
+        timing.floor, timing.active, timing.dodge, timing.waiting = current.floor, 0, 0, 0
+        timing.last, timing.reported = now, false
+        timing.nextReport = now + 10
+        reportDungeonTiming("tracking started")
+    end
+    local dt = timing.last and math.min(now - timing.last, 0.25) or 0
+    timing.last = now
+    if not timing.reported then
+        local character = player.Character
+        local h = character and character:FindFirstChildOfClass("Humanoid")
+        timing.hp = h and h.Health or 0
+        timing.target = target and target.Name or "none"
+        timing.active += dt
+        if dodge.active then timing.dodge += dt end
+        if wave.waiting then timing.waiting += dt end
+        if completedAt then reportDungeonTiming("completed"); timing.reported = true
+        elseif now >= (timing.nextReport or 0) then
+            timing.nextReport = now + 10
+            reportDungeonTiming("progress")
+        end
+    end
+end
+
+startOrResume = function()
+    local current = readWaveStatus()
+    if resumeRequested or current then
+        if selectionPending then status.Text = "Hard request still pending."; return end
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not humanoid or humanoid.Health <= 0 then
+            status.Text = "Wait for your character to respawn, then press START."
+            return
+        end
+        entryGeneration = entryGeneration + 1
+        portalBusy = false
+        observedCharacter = character
+        target = nil
+        skillQueue, skillPosition, skillEquipPending = {}, 1, false
+        lastDamage = os.clock()
+        nextSearch, nextMove, nextStatus, nextWaveRead = 0, 0, 0, 0
+        cachedWave = nil
+        if current and wave.floor and current.floor < wave.floor then
+            wave = {floor = nil, seenEnemies = false, zeroSince = nil, waiting = false}
+        end
+        enabled = true
+        resumeRequested = true
+        toggle.Text = "STOP"
+        toggle.BackgroundColor3 = Color3.fromRGB(178, 65, 79)
+        status.Text = "Resumed current dungeon. No portal teleport."
+    else
+        beginEntry()
+    end
+end
+local function waitBetweenWaves(root)
+    local current = waveStatus()
+    -- Replicated NPCs can arrive before the floor/enemy labels update.
+    local spawnedTarget
+    for _, model in ipairs(getDungeonMobs()) do
+        local h = model:FindFirstChildOfClass("Humanoid")
+        local part = model:FindFirstChild("HumanoidRootPart")
+        if model:GetAttribute("DungeonEnemy") == true and h and h.Health > 0
+            and part and part:IsA("BasePart")
+            and ((current and WAVE_PLATFORMS[current.floor]
+                and math.abs(part.Position.Y-WAVE_PLATFORMS[current.floor].Position.Y)<220
+                and math.abs(part.Position.X-WAVE_PLATFORMS[current.floor].Position.X)<800
+                and math.abs(part.Position.Z-WAVE_PLATFORMS[current.floor].Position.Z)<800)
+                or ((part.Position-root.Position).Magnitude<600 and math.abs(part.Position.Y-root.Position.Y)<=220)) then
+            spawnedTarget = model
+            break
+        end
+    end
+    if spawnedTarget then
+        completedAt = nil
+        if wave.waiting then
+            platformPart, platformOffset, platformHoldFrame = nil, nil, nil
+            releaseKey()
+            skillQueue, skillPosition, skillEquipPending = {}, 1, false
+            combatEquipped = nil
+            cycleLast = nil
+            lastDamage = os.clock()
+            cycleNextAt, nextMove, nextSearch = 0, 0, 0
+            target = spawnedTarget
+        end
+        wave.waiting, wave.seenEnemies, wave.zeroSince = false, true, nil
+        if current then wave.floor = current.floor end
+        return false
+    end
+    if not current then
+        status.Text = "Waiting for dungeon floor / enemy counters..."
+        stopMovement()
+        lastDamage = os.clock()
+        return true
+    end
+    if wave.waiting then
+        if current.floor > wave.floor and current.enemies > 0 then
+            platformPart, platformOffset, platformHoldFrame = nil, nil, nil
+            releaseKey()
+            combatEquipped, cycleLast = nil, nil
+            cycleNextAt, nextMove, nextSearch = 0, 0, 0
+            wave.waiting = false
+            wave.floor = current.floor
+            wave.seenEnemies = true
+            wave.zeroSince = nil
+            target = nil
+            lastDamage = os.clock()
+            skillQueue, skillPosition, skillEquipPending = {}, 1, false
+            status.Text = "Next floor detected. Resuming combat."
+            return false
+        end
+        status.Text = string.format("Floor %d cleared. Waiting on platform...", wave.floor)
+        if platformPart and platformPart:IsDescendantOf(workspace) then
+            platformHoldFrame = platformPart.CFrame * platformOffset
+        end
+        if not platformPart or not platformPart:IsDescendantOf(workspace) then
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = {player.Character, workspace:FindFirstChild("MOB")}
+            local hit = workspace:Raycast(root.Position + Vector3.new(0, 15, 0), Vector3.new(0, -70, 0), params)
+            if hit then
+                platformPart = hit.Instance
+                platformOffset = platformPart.CFrame:ToObjectSpace(root.CFrame)
+                platformHoldFrame = root.CFrame
+            end
+        end
+        if platformHoldFrame then
+            root.CFrame = platformHoldFrame
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+        end
+        stopMovement()
+        lastDamage = os.clock()
+        return true
+    end
+    if current.enemies > 0 then
+        wave.floor = current.floor
+        wave.seenEnemies = true
+        wave.zeroSince = nil
+        return false
+    end
+    target = nil
+    stopMovement()
+    lastDamage = os.clock()
+    if not wave.seenEnemies then
+        status.Text = "Waiting for the first enemies..."
+        return true
+    end
+    wave.zeroSince = wave.zeroSince or os.clock()
+    if os.clock() - wave.zeroSince < 0.75 then
+        status.Text = "Confirming floor clear..."
+        return true
+    end
+    if wave.floor >= current.total then
+        -- Final bosses spawn in sequence: a zero counter is not a clear signal.
+        completedAt = nil
+        status.Text = "Final floor: waiting for the next boss or dungeon exit."
+        return true
+    end
+    releaseKey()
+    skillQueue, skillPosition, skillEquipPending = {}, 1, false
+    local platform = platformForWave(current)
+    if not platform then
+        status.Text = "Unknown floor; waiting for valid platform coordinates."
+        return true
+    end
+    root.CFrame = platform
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local ignored = {player.Character}
+    local mobs = workspace:FindFirstChild("MOB")
+    if mobs then table.insert(ignored, mobs) end
+    params.FilterDescendantsInstances = ignored
+    local hit = workspace:Raycast(platform.Position + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+    platformPart = hit and hit.Instance
+    platformOffset = platformPart and platformPart.CFrame:ToObjectSpace(platform) or nil
+    platformHoldFrame = platform
+    root.AssemblyLinearVelocity = Vector3.zero
+    root.AssemblyAngularVelocity = Vector3.zero
+    wave.waiting = true
+    status.Text = "Moved to waiting platform. Waiting for next floor."
+    return true
+end
+
+
+local lure = {anchor = nil, phase = "idle", mob = nil, started = 0, nextMove = 0, nextScan = 0}
+resetLure = function()
+    lure.anchor = nil
+    lure.phase = "idle"
+    lure.mob = nil
+    stopMovement()
+end
+local nextBring = 0
+local spawnBringPending = {}
+local spawnBringContainer, spawnBringConnection
+local spawnBringStatus = "OFF"
+local spawnBringCounts = {moved = 0, skipped = 0}
+local function queueSpawnBring(object)
+    nextMobScan = 0
+    if not settings.spawnBring or not enabled then return end
+    local model = object:IsA("Model") and object or object:FindFirstAncestorOfClass("Model")
+    while model and model ~= spawnBringContainer do
+        if model:IsA("Model") and not spawnBringPending[model] then
+            spawnBringPending[model] = os.clock() + 3
+        end
+        model = model.Parent
+    end
+end
+local function bindSpawnBring()
+    local container = workspace:FindFirstChild("MOB")
+    if container == spawnBringContainer then return end
+    if spawnBringConnection then spawnBringConnection:Disconnect() end
+    spawnBringContainer = container
+    spawnBringPending = {}
+    if container then
+        spawnBringConnection = container.DescendantAdded:Connect(queueSpawnBring)
+        if settings.spawnBring then
+            for _, object in ipairs(container:GetDescendants()) do
+                if object:IsA("Humanoid") then queueSpawnBring(object) end
+            end
+        end
+    end
+end
+gui.Destroying:Connect(function()
+    if spawnBringConnection then spawnBringConnection:Disconnect() end
+    spawnBringPending = {}
+end)
+task.spawn(function()
+    while alive do
+        bindSpawnBring()
+        if not settings.spawnBring or not enabled then
+            spawnBringPending = {}
+        else
+            local character = player.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local playerHumanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local currentWave = readWaveStatus()
+            local destination = platformForWave(currentWave)
+            local now = os.clock()
+            for model, deadline in pairs(spawnBringPending) do
+                local h = model:FindFirstChildOfClass("Humanoid")
+                local part = model:FindFirstChild("HumanoidRootPart")
+                if not spawnBringContainer or not model:IsDescendantOf(spawnBringContainer)
+                    or Players:GetPlayerFromCharacter(model) or (h and h.Health <= 0) then
+                    spawnBringPending[model] = nil
+                elseif now >= deadline then
+                    spawnBringPending[model] = nil
+                    if h then spawnBringCounts.skipped = spawnBringCounts.skipped + 1 end
+                elseif destination and not galeSweep.running and not dodge.active and not wave.waiting and root and root:IsA("BasePart")
+                    and playerHumanoid and playerHumanoid.Health > 0
+                    and model:GetAttribute("DungeonEnemy") == true and h and part and part:IsA("BasePart")
+                    and not part.Anchored and (part.Position - root.Position).Magnitude <= 600 then
+                    local ok, owned = pcall(isnetworkowner, part)
+                    if ok and owned then
+                        local moved = pcall(function()
+                            part.CFrame = destination
+                            part.AssemblyLinearVelocity = Vector3.zero
+                            part.AssemblyAngularVelocity = Vector3.zero
+                        end)
+                        if moved then
+                            spawnBringCounts.moved = spawnBringCounts.moved + 1
+                            spawnBringPending[model] = nil
+                        end
+                    end
+                end
+            end
+            spawnBringStatus = destination and string.format("Floor %d platform | CFrame writes: %d | Skipped: %d",
+                currentWave.floor, spawnBringCounts.moved, spawnBringCounts.skipped)
+                or "Cannot read floor 1-5; mob movement withheld."
+        end
+        task.wait(settings.spawnBring and enabled and 0.05 or 0.5)
+    end
+end)
+
+local function bringMobs(root, _humanoid)
+    if not settings.gather or settings.spawnBring then return false end
+    local now = os.clock()
+    if now < nextBring then return false end
+    nextBring = now + 0.25
+    local container = workspace:FindFirstChild("MOB")
+    if not container then return false end
+    local detected, moved, skipped, distant = 0, 0, 0, 0
+    for _, model in ipairs(getDungeonMobs()) do
+        if model:IsA("Model") and not Players:GetPlayerFromCharacter(model) then
+            local part = model:FindFirstChild("HumanoidRootPart")
+            local h = model:FindFirstChildOfClass("Humanoid")
+            if part and part:IsA("BasePart") and h and h.Health > 0 then
+                detected = detected + 1
+                if (part.Position - root.Position).Magnitude > 600 then
+                    distant = distant + 1
+                    continue
+                end
+                local ok, owned = pcall(isnetworkowner, part)
+                if ok and owned and not part.Anchored and moved < 16 then
+                    local destination = root.CFrame * CFrame.new((moved % 4 - 1.5) * 1.5, 0, -6 - math.floor(moved / 4))
+                    part.CFrame = CFrame.lookAt(destination.Position, root.Position)
+                    part.AssemblyLinearVelocity = Vector3.zero
+                    moved = moved + 1
+                else
+                    skipped = skipped + 1
+                end
+            end
+        end
+    end
+    gatherButton.Text = string.format("Found %d | Move %d | Skip %d | Far %d", detected, moved, skipped, distant)
+    return false
+end
+
+local observedBossNames = {"warden", "chaos crab", "craberno"}
+local darkVEffects = setmetatable({}, {__mode = "k"})
+-- Z/X were observed on the live wave-2 boss. Other entries are named DarkDark
+-- animation assets, supported if played; their use by this boss is unverified.
+local darkSkillAnimations = {
+    ["10088818489"] = "DarkZAwake", ["10088819464"] = "DarkXAwake",
+    ["6778538645"] = "DarkZ1", ["10088820863"] = "DarkCAwake1",
+    ["9970067469"] = "DarkX2", ["6778538075"] = "DarkX1",
+    ["10088825979"] = "DarkBAwake2", ["10088825260"] = "DarkBAwake1",
+    ["10088822886"] = "DarkVAwake1", ["4831194740"] = "DarkV2",
+    ["4831189594"] = "DarkV1", ["10088821849"] = "DarkCAwake2",
+    ["10088823954"] = "DarkVAwake2", ["5704511229"] = "Dark2",
+}
+-- Explicit caster skill assets from the live game's GravityGravity and IceIce folders.
+-- Asset presence is not proof of every boss cast; unknown/movement/hit-reaction tracks stay excluded.
+local wave4SkillAnimations = {
+    gravity = {
+        ["89921009942466"] = "Gravity Z1", ["117419738910485"] = "Gravity Z2",
+        ["5662989303"] = "Gravity X1", ["5662991217"] = "Gravity X2",
+        ["5744940365"] = "Gravity C",
+        ["91332651533482"] = "Gravity V1", ["130483309034269"] = "Gravity V2",
+        ["116202549091420"] = "Gravity B1", ["130231576529295"] = "Gravity B2",
+    },
+    ice = {
+        ["8872649751"] = "IceZAwake1", ["8872653335"] = "IceZAwake2",
+        ["8872657724"] = "IceXAwake1", ["8872661455"] = "IceXAwake2",
+        ["8872664044"] = "IceCAwake1", ["8872666822"] = "IceCAwake2",
+        ["8872673677"] = "IceVAwake1", ["8872677683"] = "IceVAwake2",
+        ["11734664674"] = "IceEAwake",
+    },
+}
+local function classifyBossAnimation(bossName, animationId, trackName, looped, priority)
+    local id = string.match(animationId, "%d+") or ""
+    if string.find(string.lower(bossName), "chaos crab", 1, true)
+        or string.find(string.lower(bossName), "craberno", 1, true) then
+        -- Craberno was observed playing the same Scream asset in wave 5.
+        -- Skill-only detection: Combat1/2/3 are basic attacks and do not trigger dodge.
+        if id == "123315300595122" then return "Scream animation" end
+        if id == "122151547041178" then return "Magic animation" end
+        if id == "117923640199355" then return "TouchFloor animation" end
+        return nil
+    end
+    if string.find(string.lower(bossName), "dark warden", 1, true) then
+        return darkSkillAnimations[id]
+    end
+    if string.find(string.lower(bossName), "flame warden", 1, true) then
+        -- Observed on the live wave-3 boss. Asset labels can be shared by skills.
+        if id == "6826111354" then return "FlameX2 animation" end
+        if id == "8872666822" then return "Observed cast 8872666822" end
+    end
+    if string.find(string.lower(bossName), "gravity warden", 1, true) then
+        return wave4SkillAnimations.gravity[id]
+    end
+    if string.find(string.lower(bossName), "ice warden", 1, true) then
+        return wave4SkillAnimations.ice[id]
+    end
+    -- Unknown action animations can be basic attacks; only mapped skills trigger dodge.
+    return nil
+end
+local function isDungeonBoss(model)
+    if model:GetAttribute("Boss") == true or model:GetAttribute("IsBoss") == true then return true end
+    local name = string.lower(model.Name)
+    for _, fragment in ipairs(observedBossNames) do
+        if string.find(name, fragment, 1, true) then return true end
+    end
+    return false
+end
+
+local wave4Effects = {
+    Meteor = "gravity", IceSpike = "ice", IceSpikeModel = "ice",
+    IceSpikeImpact = "ice", IceFrozen = "ice",
+}
+local function nearbyWave4Effects(root, gravityPresent, icePresent)
+    local signals = {}
+    if not gravityPresent and not icePresent then return signals end
+    local effects = workspace:FindFirstChild("Effects")
+    if not effects then return signals end
+    local seen = {}
+    for _, effect in ipairs(effects:GetChildren()) do
+        local family = wave4Effects[effect.Name]
+        if (family == "gravity" and gravityPresent) or (family == "ice" and icePresent) then
+            local position
+            if effect:IsA("BasePart") then position = effect.Position
+            elseif effect:IsA("Model") and effect:FindFirstChildWhichIsA("BasePart", true) then
+                position = effect:GetPivot().Position
+            end
+            if position and (position - root.Position).Magnitude <= 600 and not seen[effect.Name] then
+                seen[effect.Name] = true
+                table.insert(signals, "Nearby effect: " .. effect.Name)
+            end
+        end
+    end
+    return signals
+end
+
+local function crabEffectPosition(effect)
+    local warning = effect.Name == "warning" and effect:FindFirstChild("Circles")
+    if not warning and effect.Name ~= "pillar" and effect.Name ~= "CrabPull" then return nil end
+    if effect:IsA("BasePart") then return effect.Position end
+    if effect:IsA("Model") and effect:FindFirstChildWhichIsA("BasePart", true) then
+        return effect:GetPivot().Position
+    end
+    return nil
+end
+local function bossOrbitFrame(center, angle)
+    local position = center + Vector3.new(math.cos(angle) * DODGE_ORBIT_RADIUS,
+        settings.dodgeHeight, math.sin(angle) * DODGE_ORBIT_RADIUS)
+    return CFrame.lookAt(position, center)
+end
+
+-- Adapted only from NTT's gH11X3 effect detector and dungeon dodge movement.
+-- Full-health evasion is retained as requested; race inputs and HP gates are excluded.
+function dodge.effectKind(name)
+    local lower=string.lower(name)
+    if lower=="warning" then return "warning" end
+    for _,fragment in ipairs({"ball","bullet","gravity","ice","spiri","gun","fire","flame","meteo"}) do
+        if string.find(lower,fragment,1,true) then return "skill" end
+    end
+    return nil
+end
+local function checkBossDodge(character, humanoid, root)
+    if dodge.character~=character then
+        dodge.character=character;dodge.active=false;dodge.nextScan=0;dodge.nttAngle=0
+    end
+    if not settings.bossDodge then
+        dodge.active=false;dodge.nextScan=0;dodgeStatus="OFF";return false
+    end
+    local hpPercent=humanoid.MaxHealth>0 and humanoid.Health/humanoid.MaxHealth*100 or 100
+    if humanoid.Health<=0 or hpPercent>settings.dodgeHPPercent then
+        if dodge.active then dodge.resumeAttack=true;nextMove,nextSearch,cycleNextAt=0,0,0 end
+        dodge.active=false;dodge.nextScan=0
+        dodgeStatus=string.format("Waiting for HP <= %d%%",settings.dodgeHPPercent)
+        return false
+    end
+    local now=os.clock()
+    if now>=dodge.nextScan then
+        dodge.nextScan=now+0.1
+        local current=readWaveStatus()
+        local platform=platformForWave(current)
+        local bosses={}
+        if platform then
+            for _,model in ipairs(getDungeonMobs()) do
+                local h=model:FindFirstChildOfClass("Humanoid")
+                local part=model:FindFirstChild("HumanoidRootPart")
+                if h and h.Health>0 and part and part:IsA("BasePart")
+                    and (model:FindFirstChild("TargetBossGUI") or isDungeonBoss(model))
+                    and math.abs(part.Position.Y-platform.Position.Y)<220
+                    and (Vector3.new(part.Position.X,platform.Position.Y,part.Position.Z)-platform.Position).Magnitude<1000 then
+                    table.insert(bosses,part)
+                end
+            end
+        end
+        local signals,warning={},false
+        local effects=workspace:FindFirstChild("Effects")
+        if #bosses>0 and effects then
+            for _,effect in ipairs(effects:GetChildren()) do
+                local kind=dodge.effectKind(effect.Name)
+                if kind and (effect:IsA("BasePart") or effect:IsA("Model")) then
+                    local part=effect:IsA("BasePart") and effect or effect:FindFirstChildWhichIsA("BasePart",true)
+                    -- Limit NTT's broad 1000-stud scan to the occupied floor.
+                    if part and math.abs(part.Position.Y-platform.Position.Y)<260
+                        and (part.Position-root.Position).Magnitude<1000 then
+                        table.insert(signals,effect.Name)
+                        warning=warning or kind=="warning"
+                    end
+                end
+            end
+        end
+        local wasActive=dodge.active
+        dodge.active=#signals>0 and #bosses>0
+        dodge.threats=signals;dodge.nttWarning=warning;dodge.nttPlatform=platform
+        dodge.orbitRoot=bosses[1];dodge.nttCrab=nil
+        for _,part in ipairs(bosses) do
+            if string.find(string.lower(part.Parent.Name),"crab",1,true) then dodge.nttCrab=part;break end
+        end
+        if dodge.active and not wasActive then
+            dodge.resumeAttack=false;dodge.nextHop=0
+            releaseKey();stopMovement()
+            skillQueue,skillPosition,skillEquipPending={},1,false
+        elseif wasActive and not dodge.active then
+            dodge.resumeAttack=true;nextMove,nextSearch,cycleNextAt=0,0,0
+        end
+        dodgeStatus=dodge.active and ("NTT dodge: "..table.concat(signals,", ")) or "NTT: watching boss effects"
+    end
+    if not dodge.active then return false end
+    if not dodge.orbitRoot or not dodge.orbitRoot.Parent or not dodge.nttPlatform then
+        dodge.active=false;dodge.nextScan=0;return false
+    end
+    lastDamage=now
+    if now>=(dodge.nextHop or 0) then
+        dodge.nextHop=now+0.05
+        local destination
+        if dodge.nttWarning and dodge.nttCrab then
+            destination=Vector3.new(19893,15647,20400)
+            if (dodge.nttCrab.Position-Vector3.new(19909,15447,20299)).Magnitude<300 then
+                destination=Vector3.new(19855,15647,19563)
+            end
+            -- NTT's Crab coordinates belong to floor 5; translate for any other floor.
+            destination+=Vector3.new(0,dodge.nttPlatform.Position.Y-WAVE_PLATFORMS[5].Position.Y,0)
+        else
+            dodge.nttAngle=((dodge.nttAngle or 0)+20)%360
+            local angle=math.rad(dodge.nttAngle)
+            destination=dodge.nttPlatform.Position+Vector3.new(math.cos(angle)*300,5,math.sin(angle)*300)
+        end
+        root.CFrame=CFrame.lookAt(destination,dodge.orbitRoot.Position)
+        root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
+    end
+    status.Text=dodgeStatus
+    return true
+end
+
+local galeNextAttempt = 0
+function galeSweep.cooldownAvailable(now)
+    local ui=playerGui:FindFirstChild("SkillCooldown")
+    local frame=ui and ui:FindFirstChild("FSFrame")
+    local slot=frame and frame:FindFirstChild("C")
+    local holder=slot and slot:FindFirstChild("Frame")
+    local bar=holder and holder:FindFirstChild("Frame")
+    if bar and bar:IsA("GuiObject") then
+        local locked=slot:FindFirstChild("Locked")
+        if locked and locked:IsA("GuiObject") and locked.Visible then return false end
+        local ready=bar.Size.X.Scale<=0.001 and bar.Size.X.Offset<=0
+        if not ready then
+            galeSweep.awaitCooldown=false
+            return false
+        end
+        -- Ignore a stale empty bar immediately after a confirmed cast.
+        if galeSweep.awaitCooldown and now<(galeSweep.castConfirmedAt or 0)+1 then return false end
+        return true
+    end
+    -- Missing UI: allow a bounded equip probe; don't stall all ordinary attacks.
+    return now>=(galeSweep.nextUIProbe or 0)
+end
+local galeFloorCache, galeFloorReadAt = nil, 0
+local function galeSpawnFloor(root)
+    local now = os.clock()
+    if now < galeFloorReadAt then return galeFloorCache end
+    galeFloorReadAt = now + 0.1
+    -- Classify the player's occupied level. A nearby NPC on another level
+    -- must not repeatedly reset this floor's combat and gather state.
+    local floor
+    for index = 5, 1, -1 do
+        local p = WAVE_PLATFORMS[index].Position
+        local ceiling = index < 5 and WAVE_PLATFORMS[index + 1].Position.Y - 60 or p.Y + 320
+        if math.abs(root.Position.X-p.X) <= 800 and math.abs(root.Position.Z-p.Z) <= 800
+            and root.Position.Y >= p.Y-60 and root.Position.Y < ceiling then floor=index; break end
+    end
+    galeFloorCache = floor and {floor=floor} or nil
+    return galeFloorCache
+end
+function galeSweep.planRoute(entries, origin)
+    local remaining, route = table.clone(entries), {}
+    while #remaining > 0 do
+        local nearestIndex, distance = 1, math.huge
+        for index, entry in ipairs(remaining) do
+            local d = (entry.part.Position-origin).Magnitude
+            if d < distance then nearestIndex, distance = index, d end
+        end
+        local entry = table.remove(remaining, nearestIndex)
+        table.insert(route, entry)
+        origin = entry.part.Position
+        -- One stop covers colocated NPCs; do not spend the cast revisiting them.
+        for index = #remaining, 1, -1 do
+            if (remaining[index].part.Position-origin).Magnitude <= 12 then table.remove(remaining,index) end
+        end
+    end
+    return route
+end
+local function runGaleSweep(current)
+    combatEquipped = nil
+    if galeSweep.running or erebusAfterGale then return end
+    if not enabled then galeSweep.status = "Press START before running Gale C sweep."; return end
+    local stats = player:FindFirstChild("PlayerStats")
+    local style = stats and stats:FindFirstChild("FightingStyle")
+    if not style or style.Value ~= "Gale Fist" then galeSweep.status = "Gale Fist required."; return end
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    current = current or readWaveStatus()
+    local platform = platformForWave(current)
+    if not humanoid or humanoid.Health <= 0 or not root or not platform or dodge.active then
+        galeSweep.status = "Living character, valid floor and no active dodge required."; return
+    end
+    local groundY=platform.Position.Y
+    local function groundFrame(position)
+        local p=Vector3.new(position.X,groundY,position.Z)
+        return CFrame.lookAt(p,p-Vector3.yAxis,Vector3.zAxis)
+    end
+    -- Keep Gale C at this floor height, even when an NPC is airborne.
+    local firstMob, firstDistance = nil, math.huge
+    for _, model in ipairs(getDungeonMobs()) do
+        local h = model:FindFirstChildOfClass("Humanoid")
+        local part = model:FindFirstChild("HumanoidRootPart")
+        if model:GetAttribute("DungeonEnemy") == true and h and h.Health > 0
+            and part and part:IsA("BasePart") and math.abs(part.Position.Y-platform.Position.Y) < 160 then
+            local distance = (part.Position-root.Position).Magnitude
+            if distance < 600 and distance < firstDistance then firstMob, firstDistance = part, distance end
+        end
+    end
+    if not firstMob then return end
+    root.CFrame = groundFrame(firstMob.Position+Vector3.new(0,0,3))
+    root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+    galeSweep.nextUIProbe=os.clock()+0.5
+    galeSweep.running = true
+    galeSweep.startedAt = os.clock()
+    galeNextAttempt = os.clock() + 0.25
+    galeSweep.generation = galeSweep.generation + 1
+    local generation = galeSweep.generation
+    task.spawn(function()
+        local function valid()
+            local floor = readWaveStatus()
+            return alive and enabled and galeSweep.generation == generation
+                and player.Character == character and humanoid.Health > 0 and root.Parent
+                and (not floor or floor.floor <= current.floor) and not UserInputService:GetFocusedTextBox()
+        end
+        local function casting()
+            local animator = humanoid:FindFirstChildOfClass("Animator")
+            if animator then
+                for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                    if track.IsPlaying and track.Animation
+                        and string.match(track.Animation.AnimationId, "%d+") == "89643489713484" then return true end
+                end
+            end
+            return false
+        end
+        local groundHold,heldFrame
+        local oldAutoRotate=humanoid.AutoRotate
+        local function applyGround(position)
+            heldFrame=groundFrame(position)
+            root.CFrame=heldFrame
+            root.AssemblyLinearVelocity=Vector3.zero
+            root.AssemblyAngularVelocity=Vector3.zero
+        end
+        local function tap(key)
+            gameKey(true, key)
+            heldKey = key
+            RunService.Heartbeat:Wait()
+            releaseKey()
+        end
+        local ok, err = pcall(function()
+            releaseKey()
+            stopMovement()
+            target = nil
+            skillQueue, skillPosition, skillEquipPending = {}, 1, false
+            galeSweep.status = "Equipping Gale Fist..."
+            local equipDeadline = os.clock() + 1
+            local equipState = ensureCombatEquipped(3)
+            while valid() and equipState == "waiting" and os.clock() < equipDeadline do
+                RunService.Heartbeat:Wait()
+                equipState = ensureCombatEquipped(3)
+            end
+            if equipState ~= "ready" then galeSweep.status = "Gale equip not confirmed; resuming attacks."; galeNextAttempt=os.clock()+0.25; return end
+            -- The melee cooldown UI is reliable only after the fighting style is equipped.
+            RunService.Heartbeat:Wait()
+            if not skillCooldownReady("FSFrame","C") then
+                galeSweep.status="Gale C cooling down; continuing normal attacks."
+                galeNextAttempt=os.clock()+1
+                return
+            end
+            if not valid() then galeSweep.status = "Cancelled."; return end
+            if casting() then galeSweep.status = "C is already active; wait for it to finish."; return end
+            -- Snapshot only living dungeon NPCs at cast time; never classify a visit as a hit.
+            local entries = {}
+            for _, model in ipairs(getDungeonMobs()) do
+                local h = model:FindFirstChildOfClass("Humanoid")
+                local part = model:FindFirstChild("HumanoidRootPart")
+                if model:GetAttribute("DungeonEnemy") == true and h and h.Health > 0
+                    and part and part:IsA("BasePart") and (part.Position-root.Position).Magnitude <= 600
+                    and math.abs(part.Position.Y-platform.Position.Y) < 160 then
+                    table.insert(entries, {model=model, h=h, part=part})
+                end
+            end
+            if #entries == 0 then galeSweep.status = "No living dungeon mobs nearby."; return end
+            table.sort(entries, function(a, b)
+                return (a.part.Position-root.Position).Magnitude < (b.part.Position-root.Position).Magnitude
+            end)
+            humanoid.AutoRotate=false
+            applyGround(entries[1].part.Position+Vector3.new(0,0,3))
+            groundHold=RunService.PreSimulation:Connect(function()
+                if valid() and heldFrame then
+                    root.CFrame=heldFrame
+                    root.AssemblyLinearVelocity=Vector3.zero
+                    root.AssemblyAngularVelocity=Vector3.zero
+                end
+            end)
+            root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+            galeSweep.status = "Tapping C; waiting for cast animation..."
+            tap(string.byte("C"))
+            local deadline = os.clock() + 0.8
+            while valid() and not casting() and os.clock() < deadline do RunService.Heartbeat:Wait() end
+            if not valid() then galeSweep.status = "Cancelled."; return end
+            if not casting() then galeSweep.status = "C cast not detected (check cooldown/equipment)."; return end
+            galeSweep.awaitCooldown=true;galeSweep.castConfirmedAt=os.clock()
+            galeFloorAttempts[current.floor] = true
+            local route = galeSweep.planRoute(entries, root.Position)
+            local dwell = math.clamp(0.75 / #route, 0.05, 0.12)
+            local visited, started = 0, os.clock()
+            for _, entry in ipairs(route) do
+                if not valid() or not casting() or os.clock()-started > 1 then break end
+                local untilTime = os.clock() + dwell
+                repeat
+                    if not valid() or not casting() then break end
+                    if not entry.part:IsDescendantOf(workspace) or entry.h.Health <= 0 then break end
+                    applyGround(entry.part.Position+Vector3.new(0,0,3))
+                    root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                    RunService.Heartbeat:Wait()
+                until os.clock() >= untilTime
+                visited += 1
+                galeSweep.status = string.format("C sweep: visited %d/%d clusters",visited,#route)
+            end
+            if valid() and visited > 0 then
+                -- Keep the gathering destination stable while C is still active.
+                local settleUntil = math.min(os.clock()+1,galeSweep.startedAt+2.8)
+                repeat
+                    applyGround(platform.Position)
+                    root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+                    RunService.Heartbeat:Wait()
+                until not valid() or not casting() or os.clock() >= settleUntil
+            end
+            local nearby = 0
+            for _, entry in ipairs(entries) do
+                if entry.part:IsDescendantOf(workspace) and entry.h.Health > 0
+                    and (entry.part.Position-platform.Position).Magnitude <= 30 then nearby += 1 end
+            end
+            galeSweep.status = string.format("C finished: %d/%d clusters visited; %d NPCs near platform",visited,#route,nearby)
+            print("[Pelican Gather] " .. galeSweep.status)
+            erebusAfterGale, galeComboMobs = false, {}
+            target = nearest(root)
+        end)
+        if groundHold then groundHold:Disconnect() end
+        if humanoid.Parent then humanoid.AutoRotate=oldAutoRotate end
+        if galeSweep.generation ~= generation then return end
+        releaseKey()
+        galeSweep.running = false
+        nextMove, cycleNextAt, nextSearch = 0, 0, 0
+        lastDamage = os.clock()
+        if not ok then galeSweep.status = "Sweep error: " .. tostring(err) end
+    end)
+end
+
+local function autoHakiStep()
+    if not settings.autoHaki or galeSweep.running or UserInputService:GetFocusedTextBox() then return end
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then return end
+    if hakiCharacter ~= character then hakiCharacter = character; hakiNextTry = {0, 0} end
+    local services = character:FindFirstChild("Services")
+    if not services then return end
+    local arm = services:FindFirstChild("Haki")
+    local observation = services:FindFirstChild("KenOpen")
+    local states = {
+        arm and arm:IsA("IntValue") and arm.Value == 0,
+        observation and observation:IsA("BoolValue") and not observation.Value,
+    }
+    for index = 1, 2 do
+        if states[index] and os.clock() >= hakiNextTry[index] then
+            hakiNextTry[index] = os.clock() + 3
+            local key = index == 1 and string.byte("T") or string.byte("Y")
+            gameKey(true, key)
+            gameKey(false, key)
+        end
+    end
+end
+
+local function autoRaceStep()
+    if not settings.autoRace or raceInputPending or os.clock() < raceNextUse
+        or UserInputService:GetFocusedTextBox() then return end
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then return end
+    -- Keep the deadline across respawn and toggle changes; never burst missed uses.
+    raceInputPending = true
+    task.spawn(function()
+        if not alive or not settings.autoRace or player.Character ~= character or humanoid.Health <= 0 then
+            raceInputPending = false
+            return
+        end
+        local sent, err = pcall(function()
+            gameKey(true, string.byte("R"))
+            raceNextUse = os.clock() + 60
+            task.wait(0.08)
+        end)
+        pcall(gameKey, false, string.byte("R"))
+        raceInputPending = false
+        if not sent then
+            raceNextUse = os.clock() + 1
+            warn("[Pelican Race] R input failed: " .. tostring(err))
+        else
+            print("[Pelican Race] R input sent; next attempt in 60s (cast not confirmed).")
+        end
+    end)
+end
+
+function dungeonTiming.clearVisible()
+    local ui=playerGui:FindFirstChild("DungeonClearUI")
+    if not ui then return nil end
+    if ui:IsA("ScreenGui") and not ui.Enabled then return nil end
+    if ui:IsA("GuiObject") then return ui.Visible and ui or nil end
+    for _,child in ipairs(ui:GetChildren()) do
+        if child:IsA("GuiObject") and child.Visible then return ui end
+    end
+    return nil
+end
+
+local function maintainDungeonRun()
+    if settings.world and settings.world.running then return end
+    if not runRequested then return end
+    local character = player.Character
+    local h = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not h or h.Health <= 0 or not root then
+        erebusAfterGale = false
+        if dungeonTiming.floor and not dungeonTiming.reported then
+            reportDungeonTiming(h and h.Health <= 0 and "died" or "character unavailable")
+            dungeonTiming.reported = true
+        end
+        restartAfterDeath = true
+        if portalBusy or enabled then pause("Waiting for respawn; START remains on.") end
+        return
+    end
+    local clearUI=dungeonTiming.clearVisible()
+    if not clearUI then dungeonTiming.handledClear=nil end
+    if dungeonTiming.resetCharacter then
+        if character==dungeonTiming.resetCharacter then return end
+        dungeonTiming.resetCharacter=nil
+        restartAfterDeath=true
+    end
+    if clearUI and clearUI~=dungeonTiming.handledClear and not restartAfterDeath then
+        dungeonTiming.handledClear=clearUI
+        dungeonTiming.resetCharacter=character
+        completedAt=os.clock()
+        if not dungeonTiming.reported then
+            reportDungeonTiming("completed");dungeonTiming.reported=true
+        end
+        -- Reset exactly once for this result screen, before any portal movement.
+        pause("Dungeon cleared. Resetting once; waiting for respawn.")
+        wave.waiting=false
+        platformPart,platformOffset,platformHoldFrame=nil,nil,nil
+        target,combatEquipped=nil,nil
+        galeSweep.generation+=1;galeSweep.running=false
+        releaseKey();stopMovement()
+        resumeRequested=false
+        restartAfterDeath=true
+        h.Health=0
+        return
+    end
+    if restartAfterDeath then
+        restartAfterDeath = false
+        resumeRequested = false
+        nextRunRetry = os.clock() + 5
+        beginEntry()
+        return
+    end
+    if portalBusy or galeSweep.running then return end
+    local now = os.clock()
+    if now < nextRunRetry then return end
+    if completedAt then
+        local finalPlatform=WAVE_PLATFORMS[5]
+        for _,model in ipairs(getDungeonMobs()) do
+            local h=model:FindFirstChildOfClass("Humanoid")
+            local part=model:FindFirstChild("HumanoidRootPart")
+            if model:GetAttribute("DungeonEnemy")==true and h and h.Health>0 and part
+                and math.abs(part.Position.Y-finalPlatform.Position.Y)<220 then
+                completedAt=nil
+                wave.waiting=false;wave.zeroSince=nil;wave.seenEnemies=true
+                target=model;cycleLast=nil;cycleNextAt=0;nextSearch=0
+                return
+            end
+        end
+        if readWaveStatus() then completedAt=nil;return end
+        if now - completedAt >= 3 then
+            nextRunRetry = now + 5
+            resumeRequested = false
+            target, combatEquipped = nil, nil
+            platformPart, platformOffset, platformHoldFrame = nil, nil, nil
+            cachedWave, nextWaveRead, nextMobScan = nil, 0, 0
+            skillQueue, skillPosition, skillEquipPending = {}, 1, false
+            beginEntry()
+        end
+        return
+    end
+    local current = readWaveStatus()
+    if current then
+        dungeonMissingSince = nil
+        if not enabled then nextRunRetry = now + 5; startOrResume() end
+    else
+        dungeonMissingSince = dungeonMissingSince or now
+        if now - dungeonMissingSince >= 3 then
+            nextRunRetry = now + 5
+            resumeRequested = false
+            beginEntry()
+        end
+    end
+end
+
+-- Quest ranges and boss destinations transcribed from the user's NTT attachment.
+-- Only data is reused; no NTT launcher, authentication or network hooks are executed.
+settings.world = {mode="Off", running=false, bosses={}, scanAt=0, mobs={}, questAt=0, generation=0}
+do
+    local farm = settings.world
+    farm.quests = {
+        {1,1,9,"Soldier [Lv. 1]","Kill 4 Soldiers",CFrame.new(-1860,50,-4489)},
+        {1,10,19,"Clown Pirate [Lv. 10]","Kill 5 Clown Pirates",CFrame.new(-1860,50,-4489)},
+        {1,20,29,"Smoky [Lv. 20]","Kill 1 Smoky",CFrame.new(-2065,99,-4686)},
+        {1,30,49,"Tashi [Lv. 30]","Kill 1 Tashi",CFrame.new(-2270,109,-4548)},
+        {1,50,74,"Clown Swordman [Lv. 50]","Kill 6 Clown Swordman",CFrame.new(-764,97,-3546)},
+        {1,75,99,"The Clown [Lv. 75]","Kill 1 The Clown",CFrame.new(-397,114,-3436)},
+        {1,100,119,"Commander [Lv. 100]","Kill 4 Commander",CFrame.new(-2122,92,-2549)},
+        {1,120,144,"Captain [Lv. 120]","Kill 1 Captain",CFrame.new(-2122,92,-2549)},
+        {1,145,179,"The Barbaric [Lv. 145]","Kill 1 The Barbaric",CFrame.new(-2375,139,-2419)},
+        {1,180,199,"Fighter Fishman [Lv. 180]","Kill 4 Fighter Fishmans",CFrame.new(-856,52,-1422)},
+        {1,200,229,"Karate Fishman [Lv. 200]","Kill 1 Karate Fishman",CFrame.new(-856,52,-1422)},
+        {1,230,249,"Shark Man [Lv. 230]","Kill 1 Shark Man",CFrame.new(-666,56,-1493)},
+        {1,250,299,"Trainer Chef [Lv. 250]","Kill 4 Trainer Chef",CFrame.new(-4217,162,-2899)},
+        {1,300,349,"Dark Leg [Lv. 300]","Kill 1 Dark Leg",CFrame.new(-4217,162,-2899)},
+        {1,350,399,"Dory [Lv. 350]","Kill 1 Dory",CFrame.new(-4217,162,-2899)},
+        {1,400,449,"Snow Soldier [Lv. 400]","Kill 5 Snow Soldier",CFrame.new(-5310,65,-1275)},
+        {1,450,499,"King Snow [Lv. 450]","Kill 1 King Snow",CFrame.new(-5519,40,-1557)},
+        {1,500,524,"Little Dear [Lv. 500]","Kill 1 Little Dear",CFrame.new(-5467,55,-1104)},
+        {1,525,574,"Candle Man [Lv. 525]","Kill 1 Candle Man",CFrame.new(-2956,92,-602)},
+        {1,575,624,"Sand Bandit [Lv. 575]","Kill 4 Sand Bandit",CFrame.new(-2750,73,-777)},
+        {1,625,674,"Bomb Man [Lv. 625]","Kill 1 Bomb Man",CFrame.new(-2956,92,-602)},
+        {1,675,724,"Desert Marauder [Lv. 675]","Kill 4 Desert Marauder",CFrame.new(-2750,73,-777)},
+        {1,725,799,"King of Sand [Lv. 725]","Kill 1 King of Sand",CFrame.new(-3021,92,-545)},
+        {1,800,849,"Sky Soldier [Lv. 800]","Kill 4 Sky Soldier",CFrame.new(-4189,407,1345)},
+        {1,850,899,"Ball Man [Lv. 850]","Kill 1 Ball Man",CFrame.new(-4922,511,1234)},
+        {1,900,949,"Cloud Warrior [Lv. 900]","Kill 4 Cloud Warrior",CFrame.new(-4433,413,1248)},
+        {1,950,999,"Rumble Man [Lv. 950]","Kill 1 Rumble Man",CFrame.new(-4922,511,1234)},
+        {1,1000,1049,"Elite Soldier [Lv. 1000]","Kill 4 Elite Soldiers",CFrame.new(1730,67,894)},
+        {1,1050,1099,"High-class Soldier [Lv. 1050]","Kill 4 High-class Soldier",CFrame.new(1456,98,917)},
+        {1,1100,1149,"Leader [Lv. 1100]","Kill 1 Leader",CFrame.new(1660,47,607)},
+        {1,1150,1199,"Pasta [Lv. 1150]","Kill 1 Pasta",CFrame.new(1928,128,878)},
+        {1,1200,1249,"Naval personnel [Lv. 1200]","Kill 4 Naval personnel",CFrame.new(-1308,69,2148)},
+        {1,1250,1299,"Wolf [Lv. 1250]","Kill 1 Wolf",CFrame.new(-1308,69,2148)},
+        {1,1300,1349,"Giraffe [Lv. 1300]","Kill 1 Giraffe",CFrame.new(-1204,69,2100)},
+        {1,1350,1399,"Nautical soldier [Lv. 1350]","Kill 4 Nautical soldier",CFrame.new(-1204,69,2100)},
+        {1,1400,1449,"Naval soldier [Lv. 1400]","Kill 4 Naval soldier",CFrame.new(-1256,167,2585)},
+        {1,1450,1499,"Leo [Lv. 1450]","Kill 1 Leo",CFrame.new(-1256,167,2585)},
+        {1,1500,1549,"Zombie [Lv. 1500]","Kill 5 Zombies",CFrame.new(-2789,16,4188)},
+        {1,1550,1599,"Elite Zombie [Lv. 1550]","Kill 4 Elite Zombies",CFrame.new(-2789,16,4188)},
+        {1,1600,1649,"Revenant [Lv. 1600]","Kill 4 Revenant",CFrame.new(-2849,20,4319)},
+        {1,1650,1699,"Shadow Master [Lv. 1650]","Kill 1 Shadow Master",CFrame.new(-2849,20,4319)},
+        {1,1700,1749,"New World Pirate [Lv. 1700]","Kill 4 New World Pirates",CFrame.new(2153,109,-1587)},
+        {1,1750,1799,"Cutlass Pirate [Lv. 1750]","Kill 4 Cutlass Pirates",CFrame.new(2391,80,-1982)},
+        {1,1800,1849,"Rear Admiral [Lv. 1800]","Kill 4 Rear Admirals",CFrame.new(2410,109,-2228)},
+        {1,1850,1924,"True Karate Fishman [Lv. 1850]","Kill 1 True Karate Fishman",CFrame.new(2471,103,-1938)},
+        {1,1925,1999,"Quake Woman [Lv. 1925]","Kill 1 Quake Woman",CFrame.new(2285,49,-1908)},
+        {1,2000,2049,"Fishman [Lv. 2000]","Kill 4 Fishmans",CFrame.new(-1743,40,6198)},
+        {1,2050,2099,"Combat Fishman [Lv. 2050]","Kill 1 Combat Fishman",CFrame.new(-1956,55,6236)},
+        {1,2100,2149,"Sword Fishman [Lv. 2100]","Kill 1 Sword Fishman",CFrame.new(-1635,96,6688)},
+        {1,2150,2199,"Soldier Fishman [Lv. 2150]","Kill 4 Soldier Fishman",CFrame.new(-1801,40,6451)},
+        {1,2200,999999999,"Seasoned Fishman [Lv. 2200]","Kill 1 Seasoned Fishman",CFrame.new(-1801,40,6451)},
+        {2,2250,2299,"Beast Pirate [Lv. 2250]","Kill 4 Beast Pirates",CFrame.new(-4114,57,113)},
+        {2,2300,2349,"Beast Swordman [Lv. 2300]","Kill 4 Beast Swordman",CFrame.new(-4092,98,-268)},
+        {2,2350,2399,"Gazelle Man [Lv. 2350]","Kill 1 Gazelle Man",CFrame.new(-4363,57,252)},
+        {2,2400,2449,"Bandit Beast Pirate [Lv. 2400]","Kill 4 Bandit Beast Pirates",CFrame.new(-4344,176,-1015)},
+        {2,2450,2499,"Powerful Beast Pirate [Lv. 2450]","Kill 4 Powerful Beast Pirates",CFrame.new(-4656,136,-851)},
+        {2,2500,2549,"Violet Samurai [Lv. 2500]","Kill 1 Violet Samurai",CFrame.new(-4969,105,-1007)},
+        {2,2550,2599,"Duke [Lv. 2550]","Kill 1 Duke",CFrame.new(-5434,100,-228)},
+        {2,2600,2649,"Magician [Lv. 2600]","Kill 1 Magician",CFrame.new(-5048,105,-154)},
+        {2,2650,2699,"Kitsune Samurai [Lv. 2650]","Kill 1 Kitsune Samurai",CFrame.new(-5452,100,16)},
+        {2,2700,2749,"Elite Beast Pirate [Lv. 2700]","Kill 4 Elite Beast Pirates",CFrame.new(-4564,73,1380)},
+        {2,2750,2799,"Bear Man [Lv. 2750]","Kill 1 Bear Man",CFrame.new(-4438,53,775)},
+        {2,2800,2849,"Bean [Lv. 2800]","Kill 1 Bean",CFrame.new(-4018,68,904)},
+        {2,2850,2899,"Meji [Lv. 2850]","Kill 1 Meji",CFrame.new(-5302,83,1163)},
+        {2,2900,2949,"Petra [Lv. 2900]","Kill 1 Petra",CFrame.new(-5857,80,1308)},
+        {2,2950,2999,"Kappa [Lv. 2950]","Kill 1 Kappa",CFrame.new(-4853,109,1926)},
+        {2,3000,3049,"Joey [Lv. 3000]","Kill 1 Joey",CFrame.new(-5287,57,2066)},
+        {2,3050,3099,"Skull Pirate [Lv. 3050]","Kill 4 Skull Pirates",CFrame.new(-6400,78,6907)},
+        {2,3100,3124,"Elite Skeleton [Lv. 3100]","Kill 1 Elite Skeleton",CFrame.new(-5926,98,7183)},
+        {2,3125,3149,"Desert Thief [Lv. 3125]","Kill 1 Desert Thief",CFrame.new(1575,53,1513)},
+        {2,3150,3174,"Anubis [Lv. 3150]","Kill 1 Anubis",CFrame.new(1964,48,899)},
+        {2,3175,3199,"Pharaoh [Lv. 3175]","Kill 1 Pharaoh",CFrame.new(2048,49,1632)},
+        {2,3200,3224,"Chess Soldier [Lv. 3200]","Kill 4 Chess Soldiers",CFrame.new(-7,77,8164)},
+        {2,3225,3249,"Sunken Vessel [Lv. 3225]","Kill 1 Sunken Vessel",CFrame.new(-986,83,8169)},
+        {2,3250,3274,"Biscuit Man [Lv. 3250]","Kill 1 Biscuit Man",CFrame.new(-1375,202,8860)},
+        {2,3275,3299,"Dough Master [Lv. 3275]","Kill 1 Dough Master",CFrame.new(30370,106,93598)},
+        {2,3300,3324,"Azlan [Lv. 3300]","Kill 4 Azlan",CFrame.new(-832,69,-2860)},
+        {2,3325,3399,"The Volcano [Lv. 3325]","Kill 4 The Volcano",CFrame.new(-152,173,-3579)},
+        {2,3400,3424,"Dark Beard Servant [Lv. 3400]","Kill 4 Dark Beard Servant",CFrame.new(-9156,94,-4629)},
+        {2,3425,3449,"Supreme Swordman [Lv. 3425]","Kill 1 Supreme Swordman",CFrame.new(-9647,114,-4483)},
+        {2,3450,3499,"Sally [Lv. 3450]","Kill 1 Sally",CFrame.new(-9584,135,-5374)},
+        {2,3500,3524,"Vice Admiral [Lv. 3500]","Kill 5 Vice Admiral",CFrame.new(-9993,87,421)},
+        {2,3525,3549,"Pondere [Lv. 3525]","Kill 1 Pondere",CFrame.new(-10142,100,1298)},
+        {2,3550,3599,"Hefty [Lv. 3550]","Kill 1 Hefty",CFrame.new(-10489,84,969)},
+        {2,3600,3624,"Fiore Gladiator [Lv. 3600]","Kill 6 Fiore Gladiator",CFrame.new(5450,133,-2782)},
+        {2,3625,3649,"Fiore Fighter [Lv. 3625]","Kill 6 Fiore Fighter",CFrame.new(5466,87,-2559)},
+        {2,3650,3674,"Fiore Pirate [Lv. 3650]","Kill 7 Fiore Pirate",CFrame.new(6095,134,-2905)},
+        {2,3675,3699,"Lomeo [Lv. 3675]","Kill 1 Lomeo",CFrame.new(6487,72,-2135)},
+        {2,3700,3724,"Prince Aria [Lv. 3700]","Kill 1 Prince Aria",CFrame.new(6785,150,-3794)},
+        {2,3725,3774,"Devastate [Lv. 3725]","Kill 1 Devastate",CFrame.new(7632,122,-2644)},
+        {2,3775,3799,"Floffy [Lv. 3775]","Kill 1 Floffy",CFrame.new(7865,462,-2529)},
+        {2,3800,3849,"Dead Troupe [Lv. 3800]","Kill 4 Dead Troupe",CFrame.new(9716,93,-4292)},
+        {2,3850,3974,"Dead Troupe Captain [Lv. 3850]","Kill 4 Dead Troupe Captain",CFrame.new(10021,102,-3947)},
+        {2,3975,9999999,"Ryu [Lv. 3975]","Kill 1 Ryu",CFrame.new(9927,86,-4856)},
+        {3,4000,4049,"Deep Diver [Lv. 4000]","Kill 4 Deep Diver",CFrame.new(1674,47,1015)},
+        {3,4050,4099,"Fugitive [Lv. 4050]","Kill Fugitive",CFrame.new(2888,35,993)},
+        {3,4100,4149,"Deep one Villager [Lv. 4100]","Kill 4 Deep one Villager",CFrame.new(3299,316,671)},
+        {3,4150,4199,"Fishman Guardian [Lv. 4150]","Kill 6 Fishman Guardian",CFrame.new(1786,66,86)},
+        {3,4200,4249,"The deep one [Lv. 4200]","Kill The deep one",CFrame.new(2833,35,136)},
+        {3,4250,4299,"Fishman King's Guard [Lv. 4250]","Kill Fishman King's Guard",CFrame.new(1934,125,-457)},
+        {3,4300,4324,"Jungle Gorilla [Lv. 4300]","Kill 5 Jungle Gorilla",CFrame.new(4215,181,9081)},
+        {3,4325,4349,"Wilderness Gorilla [Lv. 4325]","Kill 5 Wilderness Gorilla",CFrame.new(4865,45,9876)},
+        {3,4350,4374,"Jungle Ape [Lv. 4350]","Kill 5 Jungle Ape",CFrame.new(5307,45,9640)},
+        {3,4375,4399,"Cyborg Gorilla [Lv. 4375]","Kill 1 Cyborg Gorilla",CFrame.new(5784,45,9463)},
+        {3,4400,4449,"Ripcurrent Raider [Lv. 4400]","Kill 1 Ripcurrent Raider",CFrame.new(-506,26,-8673)},
+        {3,4450,4499,"Tidal Warrior [Lv. 4450]","Kill 1 Tidal Warrior",CFrame.new(-73,96,-8404)},
+        {3,4500,4549,"Ocean Gladiator [Lv. 4500]","Kill 1 Ocean Gladiator",CFrame.new(-22,44,-9066)},
+        {3,4550,4599,"Deepfire Combatant [Lv. 4550]","Kill 4 Deepfire Combatant",CFrame.new(-5174,26,171)},
+        {3,4600,4649,"Electro Abyss Warrior [Lv. 4600]","Kill 1 Electro Abyss Warrior",CFrame.new(-5230,22,964)},
+        {3,4650,4699,"Inferno Diver [Lv. 4650]","Kill 1 Inferno Diver",CFrame.new(-6044,54,467)},
+        {3,4700,4749,"Tempest Tidebreaker [Lv. 4700]","Kill 1 Tempest Tidebreaker",CFrame.new(-7296,42,469)},
+        {3,4750,4799,"Abyssal Swordsman [Lv. 4750]","Kill 1 Abyssal Swordsman",CFrame.new(-8255,186,455)},
+        {3,4800,4849,"Rogue Prisoner [Lv. 4825]","Kill 4 Rogue Prisoner",CFrame.new(10931,78,478)},
+        {3,4850,4874,"Prisoner Buccaneer [Lv. 4850]","Kill 4 Prisoner Buccaneer",CFrame.new(11731,125,253)},
+        {3,4875,4999,"Prisoner of Gravity [Lv. 4875]","Kill 1 Prisoner of Gravity",CFrame.new(12436,79,1052)},
+        {3,5000,5049,"Obsidian Seeker [Lv. 5000]","Kill 8 Obsidian Seeker",CFrame.new(-7751,165,11631)},
+        {3,5050,5099,"Forgotten Delver [Lv. 5050]","Kill 8 Forgotten Delver",CFrame.new(-8570,214,10434)},
+        {3,5100,5149,"Blackreach Scout [Lv. 5100]","Kill 8 Blackreach Scout",CFrame.new(-8440,116,12270)},
+        {3,5150,5199,"Nightbound Explorer [Lv. 5150]","Kill 1 Nightbound Explorer",CFrame.new(-8634,235,11395)},
+        {3,5200,5249,"Ruinstep Nomad [Lv. 5200]","Kill 8 Ruinstep Nomad",CFrame.new(-9066,79,13239)},
+        {3,5250,5299,"Ancient Wayfarer [Lv. 5250]","Kill 1 Ancient Wayfarer",CFrame.new(-9061,79,11636)},
+        {3,5300,5349,"Depths Voyager [Lv. 5300]","Kill 8 Depths Voyager",CFrame.new(-10193,107,12325)},
+        {3,5350,5399,"Allosaurus [Lv. 5350]","Kill 1 Allosaurus",CFrame.new(-10548,248,11940)},
+        {3,5400,9999,"Spinosaurus [Lv. 5400]","Kill 1 Spinosaurus",CFrame.new(-10655,177,10159)},
+    }
+    farm.bossData = {
+        ["Pasta [Lv. 1150]"]=CFrame.new(1523,27,1167),
+        ["Wolf [Lv. 1250]"]=CFrame.new(-1308,69,2148),
+        ["Quake Woman [Lv. 1925]"]=CFrame.new(2285,49,-1908),
+        ["Combat Fishman [Lv. 2050]"]=CFrame.new(-1956,55,6236),
+        ["Sword Fishman [Lv. 2100]"]=CFrame.new(-1635,96,6688),
+        ["Seasoned Fishman [Lv. 2200]"]=CFrame.new(-1801,40,6451),
+        ["Dark Leg [Lv. 300]"]=CFrame.new(-4217,162,-2899),
+        ["King Snow [Lv. 450]"]=CFrame.new(-5519,40,-1557),
+        ["Little Dear [Lv. 500]"]=CFrame.new(-5467,55,-1104),
+        ["Bomb Man [Lv. 625]"]=CFrame.new(-2956,92,-602),
+        ["Karate Fishman [Lv. 200]"]=CFrame.new(-856,52,-1422),
+        ["Shark Man [Lv. 230]"]=CFrame.new(-666,56,-1493),
+        ["King of Sand [Lv. 725]"]=CFrame.new(-3021,92,-545),
+        ["Ball Man [Lv. 850]"]=CFrame.new(-4076,433,1344),
+        ["Rumble Man [Lv. 950]"]=CFrame.new(-4076,433,1344),
+        ["Giraffe [Lv. 1300]"]=CFrame.new(-1204,69,2100),
+        ["Leo [Lv. 1450]"]=CFrame.new(-1256,167,2585),
+        ["Shadow Master [Lv. 1650]"]=CFrame.new(-2849,20,4319),
+        ["True Karate Fishman [Lv. 1850]"]=CFrame.new(2471,103,-1938),
+        ["Leader [Lv. 1100]"]=CFrame.new(1897,12,749),
+        ["Smoky [Lv. 20]"]=CFrame.new(-2065,99,-4686),
+        ["Tashi [Lv. 30]"]=CFrame.new(-2270,109,-4548),
+        ["The Clown [Lv. 75]"]=CFrame.new(-397,114,-3436),
+        ["Captain [Lv. 120]"]=CFrame.new(-2122,92,-2549),
+        ["The Barbaric [Lv. 145]"]=CFrame.new(-2375,139,-2419),
+        ["Anubis [Lv. 3150]"]=CFrame.new(1964,48,899),
+        ["Bear Man [Lv. 2750]"]=CFrame.new(-4438,53,775),
+        ["Bean [Lv. 2800]"]=CFrame.new(-4018,68,904),
+        ["Meji [Lv. 2850]"]=CFrame.new(-5302,83,1163),
+        ["Petra [Lv. 2900]"]=CFrame.new(-5857,80,1308),
+        ["Pondere [Lv. 3525]"]=CFrame.new(-10142,100,1298),
+        ["Kitsune Samurai [Lv. 2650]"]=CFrame.new(-5452,100,16),
+        ["Dough Master [Lv. 3275]"]=CFrame.new(30370,106,93598),
+        ["Supreme Swordman [Lv. 3425]"]=CFrame.new(-9647,114,-4483),
+        ["Sally [Lv. 3450]"]=CFrame.new(-9584,135,-5374),
+        ["Kappa [Lv. 2950]"]=CFrame.new(-4853,109,1926),
+        ["Joey [Lv. 3000]"]=CFrame.new(-5287,57,2066),
+        ["Elite Skeleton [Lv. 3100]"]=CFrame.new(-5926,98,7183),
+        ["Desert Thief [Lv. 3125]"]=CFrame.new(1575,53,1513),
+        ["Violet Samurai [Lv. 2500]"]=CFrame.new(-4969,105,-1007),
+        ["Duke [Lv. 2550]"]=CFrame.new(-5434,100,-228),
+        ["Magician [Lv. 2600]"]=CFrame.new(-5048,105,-154),
+        ["Gazelle Man [Lv. 2350]"]=CFrame.new(-4363,57,252),
+        ["Lomeo [Lv. 3675]"]=CFrame.new(6487,72,-2135),
+        ["Prince Aria [Lv. 3700]"]=CFrame.new(6785,150,-3794),
+        ["Devastate [Lv. 3725]"]=CFrame.new(7632,122,-2644),
+        ["Floffy [Lv. 3775]"]=CFrame.new(7865,462,-2529),
+        ["Ryu [Lv. 3975]"]=CFrame.new(9927,86,-4856),
+        ["Hefty [Lv. 3550]"]=CFrame.new(-10489,84,969),
+        ["Pharaoh [Lv. 3175]"]=CFrame.new(2048,49,1632),
+        ["Sunken Vessel [Lv. 3225]"]=CFrame.new(-986,83,8169),
+        ["Biscuit Man [Lv. 3250]"]=CFrame.new(-1375,202,8860),
+        ["Electro Abyss Warrior [Lv. 4600]"]=CFrame.new(-5230,22,964),
+        ["Fugitive [Lv. 4050]"]=CFrame.new(2888,35,993),
+        ["The deep one [Lv. 4200]"]=CFrame.new(2833,35,136),
+        ["Cyborg Gorilla [Lv. 4375]"]=CFrame.new(5784,45,9463),
+        ["Inferno Diver [Lv. 4650]"]=CFrame.new(-6044,54,467),
+        ["Ripcurrent Raider [Lv. 4400]"]=CFrame.new(-506,26,-8673),
+        ["Tidal Warrior [Lv. 4450]"]=CFrame.new(-73,96,-8404),
+        ["Ocean Gladiator [Lv. 4500]"]=CFrame.new(-22,44,-9066),
+        ["Tempest Tidebreaker [Lv. 4700]"]=CFrame.new(-7296,42,469),
+        ["Abyssal Swordsman [Lv. 4750]"]=CFrame.new(-8255,186,455),
+        ["Prisoner of Gravity [Lv. 4875]"]=CFrame.new(12436,79,1052),
+        ["Nightbound Explorer [Lv. 5150]"]=CFrame.new(-8634,235,11395),
+        ["Allosaurus [Lv. 5350]"]=CFrame.new(-10548,248,11940),
+        ["Spinosaurus [Lv. 5400]"]=CFrame.new(-10655,177,10159),
+    }
+
+    function farm.sea()
+        return ({[4520749081]=1,[6381829480]=2,[15759515082]=3})[game.PlaceId]
+    end
+    function farm.selectQuest(level, sea)
+        local best
+        for _,row in ipairs(farm.quests) do
+            if row[1]==sea and level>=row[2] and (not best or row[2]>best[2]) then best=row end
+        end
+        return best
+    end
+    function farm.bossSea(name)
+        local level=tonumber(name:match("Lv%.%s*(%d+)"))
+        return level and (level<2250 and 1 or level<4000 and 2 or 3)
+    end
+    function farm.questForBoss(name)
+        for _,row in ipairs(farm.quests) do
+            if row[1]==farm.sea() and row[4]==name then return row end
+        end
+    end
+    function farm.validMob(model)
+        if not model or not model:IsDescendantOf(workspace) or not model:IsA("Model")
+            or Players:GetPlayerFromCharacter(model) or model:GetAttribute("DungeonEnemy")==true then return false end
+        local mob,monster=workspace:FindFirstChild("MOB"),workspace:FindFirstChild("Monster")
+        return (mob and model:IsDescendantOf(mob)) or (monster and model:IsDescendantOf(monster)) or false
+    end
+    function farm.scan()
+        if os.clock()<farm.scanAt then return farm.mobs end
+        farm.scanAt=os.clock()+0.25
+        local found,seen={},{}
+        for _,name in ipairs({"MOB","Monster"}) do
+            local container=workspace:FindFirstChild(name)
+            if container then
+                for _,object in ipairs(container:GetDescendants()) do
+                    if object:IsA("Humanoid") and object.Health>0 and farm.validMob(object.Parent)
+                        and not seen[object.Parent] and object.Parent:FindFirstChild("HumanoidRootPart") then
+                        seen[object.Parent]=true; table.insert(found,object.Parent)
+                    end
+                end
+            end
+        end
+        farm.mobs=found
+        return found
+    end
+    function farm.stop()
+        farm.running=false
+        farm.generation+=1
+        if farm.worker then pcall(task.cancel,farm.worker); farm.worker=nil end
+        farm.pending=nil
+        farm.bossTarget=nil
+        target=nil
+        releaseKey()
+    end
+    function farm.setRunning(on)
+        farm.stop()
+        if not on then
+            if not runRequested then pause("Farm stopped.") end
+            return
+        end
+        if farm.mode=="Off" then farm.message="Choose Level or Boss first."; return end
+        if readWaveStatus() then farm.message="Leave the dungeon before starting world farm."; return end
+        runRequested=false
+        pause("Starting world farm...")
+        galeSweep.running=false
+        wave.waiting=false
+        completedAt=nil
+        farm.running=true
+        farm.scanAt,farm.questAt=0,0
+        enabled=true
+        combatScheduler.inputUntil=0
+        farm.message="Looking for targets..."
+    end
+    function farm.requestQuest(name)
+        local now=os.clock()
+        if farm.pending then
+            if now-farm.pending>5 then
+                if farm.worker then pcall(task.cancel,farm.worker) end
+                farm.pending,farm.worker=nil,nil
+                farm.questAt=now+2
+                farm.message="Quest request timed out; retrying."
+            end
+            return
+        end
+        if now<farm.questAt then return end
+        local chest=game.ReplicatedStorage:FindFirstChild("Chest")
+        local remotes=chest and chest:FindFirstChild("Remotes")
+        local funcs=remotes and remotes:FindFirstChild("Functions")
+        local remote=funcs and funcs:FindFirstChild("Quest")
+        if not remote or not remote:IsA("RemoteFunction") then farm.message="Quest remote unavailable.";return end
+        local generation=farm.generation
+        farm.pending=now
+        farm.questAt=now+2
+        local worker=task.spawn(function()
+            local ok,err=pcall(function() remote:InvokeServer("take",name) end)
+            if farm.generation~=generation then return end
+            farm.pending,farm.worker=nil,nil
+            if not ok then farm.message="Quest request failed: "..tostring(err) end
+        end)
+        if farm.pending then farm.worker=worker end
+    end
+    function farm.step()
+        if not farm.running then return end
+        local now=os.clock()
+        if readWaveStatus() then farm.setRunning(false); farm.message="Farm stopped: dungeon entered.";return end
+        local character=player.Character
+        local h=character and character:FindFirstChildOfClass("Humanoid")
+        local root=character and character:FindFirstChild("HumanoidRootPart")
+        if not root or not h or h.Health<=0 then
+            target=nil; releaseKey(); farm.message="Waiting for respawn...";return
+        end
+        if UserInputService:GetFocusedTextBox() then releaseKey();farm.message="Close text input to resume.";return end
+        if now>=combatScheduler.inputUntil then releaseKey() end
+        recoverAttackRequests(now)
+        local chosen, destination, quest
+        if farm.mode=="Level" then
+            local stats=player:FindFirstChild("PlayerStats")
+            local lv=stats and stats:FindFirstChild("lvl")
+            local row=farm.selectQuest(lv and lv.Value or 0,farm.sea())
+            if not row then farm.message="No quest data for this sea/level.";return end
+            chosen,destination,quest=row[4],row[6],row[5]
+            local active=player:FindFirstChild("CurrentQuest")
+            if not active or active.Value~=quest then
+                target=nil
+                root.CFrame=destination
+                root.AssemblyLinearVelocity=Vector3.zero
+                farm.message="Accepting: "..quest
+                farm.requestQuest(quest)
+                return
+            end
+        elseif farm.mode=="Boss" then
+            local names={}
+            for name in pairs(farm.bosses) do
+                if farm.bossData[name] and farm.bossSea(name)==farm.sea() then table.insert(names,name) end
+            end
+            table.sort(names)
+            if #names>0 then
+                chosen=names[math.floor(now/8)%#names+1]
+                destination=farm.bossData[chosen]
+            end
+            if not chosen then farm.message="Select at least one boss in this sea.";return end
+        else return end
+        local best,distance=nil,math.huge
+        if farm.mode=="Boss" and farm.bossTarget and farm.bosses[farm.bossTarget.Name]
+            and farm.validMob(farm.bossTarget) then
+            local h=farm.bossTarget:FindFirstChildOfClass("Humanoid")
+            local part=farm.bossTarget:FindFirstChild("HumanoidRootPart")
+            if h and h.Health>0 and part then best,distance=farm.bossTarget,-1 end
+        end
+        for _,model in ipairs(farm.scan()) do
+            if (farm.mode=="Level" and model.Name==chosen) or (farm.mode=="Boss" and farm.bosses[model.Name]) then
+                local part=model:FindFirstChild("HumanoidRootPart")
+                local mh=model:FindFirstChildOfClass("Humanoid")
+                if part and mh and mh.Health>0 then
+                    local d=(part.Position-root.Position).Magnitude
+                    if d<distance then best,distance=model,d end
+                end
+            end
+        end
+        target=best
+        if farm.mode=="Boss" then
+            farm.bossTarget=best
+            local row=farm.questForBoss(best and best.Name or chosen)
+            local active=player:FindFirstChild("CurrentQuest")
+            if row and (not active or active.Value~=row[5]) then
+                target=nil
+                releaseKey()
+                root.CFrame=row[6]
+                root.AssemblyLinearVelocity,root.AssemblyAngularVelocity=Vector3.zero,Vector3.zero
+                farm.message="Accepting boss quest: "..row[5]
+                farm.requestQuest(row[5])
+                return
+            end
+        end
+        if not best then
+            if now>=(farm.moveAt or 0) then
+                root.CFrame=destination; root.AssemblyLinearVelocity=Vector3.zero
+                farm.moveAt=now+0.5
+            end
+            farm.message="Waiting for spawn: "..chosen
+            return
+        end
+        local part=best:FindFirstChild("HumanoidRootPart")
+        if now>=(farm.moveAt or 0) then
+            root.CFrame=mobPositionFrame(part.CFrame,settings.positionMode,settings.positionStuds)
+            root.AssemblyLinearVelocity,root.AssemblyAngularVelocity=Vector3.zero,Vector3.zero
+            farm.moveAt=now+0.1
+        end
+        farm.message="Attacking: "..best.Name
+        if settings.spam or hasSkills() then selectedSkillStep()
+        else farm.message="Choose M1 attacks or skills in Combat / Skills." end
+    end
+end
+
+local function step()
+    if settings.world.running then settings.world.step(); return end
+    recordDungeonTiming(waveStatus())
+    recoverAttackRequests(os.clock())
+    if galeSweep.running and os.clock() - (galeSweep.startedAt or os.clock()) > 3 then
+        galeSweep.generation += 1
+        galeSweep.running = false
+        releaseKey()
+        nextMove, nextSearch, cycleNextAt = 0, 0, 0
+        galeNextAttempt = os.clock() + 5
+        warn("[Pelican Recovery] Gale action exceeded 3s; resuming combat.")
+    end
+    if erebusCharge.active then
+        local character = player.Character
+        local h = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if h and h.Health > 0 and root and checkBossDodge(character, h, root) then
+            stopErebusCharge()
+            releaseKey()
+            target = dodge.orbitRoot and dodge.orbitRoot.Parent or nearest(root)
+            if settings.spam then selectedSkillStep(true) end
+            return
+        end
+        if updateErebusCharge() then return end
+    end
+    if galeSweep.running then
+        lastDamage = os.clock()
+        status.Text = galeSweep.status
+        return
+    end
+    if os.clock() >= combatScheduler.inputUntil then releaseKey() end
+    local character = player.Character
+    if not character then
+        dodge.active, dodge.nextScan = false, 0
+        target = nil
+        lastDamage = os.clock()
+        status.Text = "Waiting for respawn. Auto farm remains enabled."
+        return
+    end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+        dodge.active, dodge.nextScan = false, 0
+        target = nil
+        lastDamage = os.clock()
+        lure.anchor, lure.mob, lure.phase = nil, nil, "idle"
+        status.Text = "Waiting for a living character. Auto farm remains enabled."
+        return
+    end
+    if character ~= observedCharacter then
+        observedCharacter = character
+        target = nil
+        lastDamage = os.clock()
+        nextSearch, nextMove, nextStatus, nextWaveRead = 0, 0, 0, 0
+        cachedWave = nil
+        skillQueue, skillPosition, skillEquipPending = {}, 1, false
+        lure.anchor, lure.mob, lure.phase = nil, nil, "idle"
+    end
+    if UserInputService:GetFocusedTextBox() then
+        status.Text = "Close the in-game text input to resume."
+        stopMovement()
+        lastDamage = os.clock()
+        return
+    end
+    if waitBetweenWaves(root) then
+        dodge.active, dodge.quietSince, dodge.nextScan = false, nil, 0
+        lure.anchor, lure.mob, lure.phase = nil, nil, "idle"
+        return
+    end
+    local currentFloor = galeSpawnFloor(root)
+    if currentFloor and currentFloor.floor ~= galeLastFloor then
+        if galeLastFloor and currentFloor.floor < galeLastFloor then galeFloorAttempts = {} end
+        galeLastFloor = currentFloor.floor
+        erebusAfterGale, galeComboMobs = false, {}
+        combatEquipped = nil
+        skillQueue, skillPosition, skillEquipPending = {}, 1, false
+        galeNextAttempt, cycleNextAt, nextSearch = 0, 0, 0
+        dodge.active, dodge.nextScan, dodge.orbitRoot = false, 0, nil
+        wave.floor = currentFloor.floor
+        print("[Pelican Recovery] New floor " .. tostring(currentFloor.floor) .. "; cleared previous combo state.")
+    end
+    if checkBossDodge(character, humanoid, root) then
+        target = dodge.orbitRoot and dodge.orbitRoot.Parent or nearest(root)
+        if settings.spam then selectedSkillStep(true) end
+        return
+    end
+    -- Return to combat immediately after the final detected threat disappears.
+    if dodge.resumeAttack then
+        dodge.resumeAttack = false
+        cycleNextAt = 0
+        cycleMobStep(root)
+        if target and (settings.spam or hasSkills()) then selectedSkillStep() end
+        return
+    end
+    if currentFloor then
+        if galeLastFloor and currentFloor.floor < galeLastFloor then galeFloorAttempts = {} end
+        galeLastFloor = currentFloor.floor
+        if platformForWave(currentFloor) and os.clock() >= math.max(galeNextAttempt, combatScheduler.inputUntil) and not erebusAfterGale
+            and galeSweep.cooldownAvailable(os.clock()) then
+            local hasMob = false
+            for _, model in ipairs(getDungeonMobs()) do
+                local h = model:FindFirstChildOfClass("Humanoid")
+                local part = model:FindFirstChild("HumanoidRootPart")
+                if model:GetAttribute("DungeonEnemy") == true and h and h.Health > 0
+                    and part and part:IsA("BasePart") and (part.Position-root.Position).Magnitude <= 600 then
+                    hasMob = true
+                    break
+                end
+            end
+            if hasMob then
+                -- Mark the floor only after its C cast is observed; retry failed casts later.
+                runGaleSweep(currentFloor)
+                if galeSweep.running then return end
+            end
+        end
+    end
+    if settings.cycleMobs then
+        cycleMobStep(root)
+    elseif bringMobs(root, humanoid) then return end
+    local enemyHumanoid = target and target:FindFirstChildOfClass("Humanoid")
+    if not target or not target:IsDescendantOf(workspace:FindFirstChild("MOB") or workspace) or not enemyHumanoid or enemyHumanoid.Health <= 0 then
+        if settings.cycleMobs then return end
+        if os.clock() < nextSearch then return end
+        nextSearch = os.clock() + 0.5
+        target = nearest(root)
+        enemyHumanoid = target and target:FindFirstChildOfClass("Humanoid")
+        lastHealth = enemyHumanoid and enemyHumanoid.Health or 0
+        lastDamage = os.clock()
+    end
+    local enemyRoot = target and target:FindFirstChild("HumanoidRootPart")
+    if not target or not enemyHumanoid or not enemyRoot or not enemyRoot:IsA("BasePart") then
+        status.Text = "Waiting for matching MOB enemies within 600 studs."
+        stopMovement()
+        return
+    end
+    local distance = (root.Position - enemyRoot.Position).Magnitude
+    if distance > 0.1 then
+        local direction = (enemyRoot.Position-root.Position).Unit
+        root.CFrame = CFrame.lookAt(root.Position, enemyRoot.Position,
+            math.abs(direction.Y) > 0.98 and Vector3.zAxis or Vector3.yAxis)
+    end
+    if distance > 600 then target = nil; stopMovement(); return end
+    if settings.gather and not settings.cycleMobs and distance > 18 then target = nil; return end
+    if enemyHumanoid.Health < lastHealth then lastDamage = os.clock() end
+    lastHealth = enemyHumanoid.Health
+    if os.clock() - lastDamage > 20 then
+        target = nil
+        combatEquipped = nil
+        skillQueue, skillPosition, skillEquipPending = {}, 1, false
+        nextMove, nextSearch, cycleNextAt = 0, 0, 0
+        lastDamage = os.clock()
+        warn("[Pelican Recovery] No damage for 20s; reacquiring target and equipment.")
+        return
+    end
+    if os.clock() >= nextStatus then
+        nextStatus = os.clock() + 0.25
+        status.Text = string.format("%s | %.0f HP | %.0f studs", target.Name, lastHealth, distance)
+    end
+    do
+        local destinationFrame = mobPositionFrame(enemyRoot.CFrame, settings.positionMode, settings.positionStuds)
+        local destination = destinationFrame.Position
+        if not settings.cycleMobs and not settings.gather and os.clock() >= nextMove and (root.Position - destination).Magnitude > 1 then
+            nextMove = os.clock() + 0.15
+            root.CFrame = destinationFrame
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+        end
+        if hasSkills() or settings.spam then
+            selectedSkillStep()
+        end
+    end
+end
+
+
+-- XieUI presentation layer.
+
+-- Persist user preferences, never dungeon progress or the Start switch.
+local preferenceStore = {
+    path = "PelicanKingLegacy_" .. tostring(player.UserId) .. "_settings_v1.json",
+    values = {}, restores = {}, ready = false, pending = false, closed = false,
+}
+function preferenceStore:load()
+    if type(readfile) ~= "function" then return end
+    local ok, raw = pcall(readfile, self.path)
+    if not ok then return end -- A first run has no file yet.
+    local decoded, data = pcall(function() return game:GetService("HttpService"):JSONDecode(raw) end)
+    if decoded and type(data) == "table" and data.version == 1 and type(data.values) == "table" then
+        self.values = data.values
+    else
+        warn("[Pelican] Saved settings are invalid; using defaults.")
+    end
+end
+function preferenceStore:flush()
+    self.pending = false
+    if type(writefile) ~= "function" then
+        if not self.warned then self.warned = true; warn("[Pelican] Settings cannot be saved: writefile unavailable.") end
+        return
+    end
+    local ok, err = pcall(function()
+        writefile(self.path, game:GetService("HttpService"):JSONEncode({version = 1, values = self.values}))
+    end)
+    if not ok and not self.warned then self.warned = true; warn("[Pelican] Settings save failed: " .. tostring(err)) end
+end
+function preferenceStore:saveSoon()
+    if self.pending or self.closed then return end
+    self.pending = true
+    task.delay(0.3, function()
+        if self.pending and not self.closed then self:flush() end
+    end)
+end
+function preferenceStore:validate(kind, options, value)
+    if kind == "AddToggle" then
+        if type(value) == "boolean" then return value end
+    elseif kind == "AddSlider" then
+        if type(value) == "number" and value == value and math.abs(value) < math.huge then
+            return math.clamp(value, options.Min, options.Max)
+        end
+    elseif kind == "AddInput" then
+        if type(value) == "string" then
+            local cleaned = value:gsub("[%c]", ""):match("^%s*(.-)%s*$")
+            local count = utf8.len(cleaned)
+            if count and count >= 1 and count <= 24 then return cleaned end
+        end
+    elseif kind == "AddDropdown" then
+        local allowed = options.Options or options.Values or {}
+        if options.Multi and type(value) == "table" then
+            local result = {}
+            for _, option in ipairs(allowed) do
+                if table.find(value, option) then table.insert(result, option) end
+            end
+            return result
+        elseif not options.Multi and table.find(allowed, value) then return value end
+    end
+    return nil
+end
+preferenceStore:load()
+gui.Destroying:Connect(function()
+    preferenceStore.closed = true
+    if preferenceStore.ready then preferenceStore:flush() end
+end)
+local function persistentSection(tab, title)
+    local section = tab:AddSection(title)
+    return setmetatable({}, {__index = function(_, method)
+        return function(_, options)
+            if (method ~= "AddToggle" and method ~= "AddSlider" and method ~= "AddDropdown" and method ~= "AddInput")
+                or options.Title == "Start" or options.Transient == true then return section[method](section, options) end
+            local key = title .. "/" .. options.Title
+            local saved = preferenceStore:validate(method, options, preferenceStore.values[key])
+            if key == "World farming/Boss targets" then
+                saved = nil
+                options.Default = nil
+                preferenceStore.values[key] = nil
+            end
+            if key == "Local nickname masking/Nickname" then
+                saved = "Streamer"; options.Default = "Streamer"
+                preferenceStore.values[key] = "Streamer"
+            end
+            if title == "Attacks" and options.Title == "⚡ M1 Spam" then
+                saved = {"Sword M1", "Melee M1", "Fruit M1"}
+                options.Default = table.clone(saved)
+            end
+            if title == "Effects" then saved = false; options.Default = false end
+            if key == "Haki/Auto Haki" then saved = true end -- Always enabled on a fresh execution.
+            if key == "Boss Skill Dodge/Boss Skill Dodge" then saved = true end
+            if saved ~= nil then options.Default = saved end
+            local callback = options.Callback
+            local initializing = true
+            options.Callback = function(value)
+                if initializing then return end
+                if callback then callback(value) end
+                local normalized = preferenceStore:validate(method, options, value)
+                if preferenceStore.ready and normalized ~= nil then
+                    preferenceStore.values[key] = normalized
+                    preferenceStore:saveSoon()
+                end
+            end
+            local control = section[method](section, options)
+            initializing = false
+            if saved ~= nil and callback then
+                table.insert(preferenceStore.restores, function() callback(saved) end)
+            end
+            return control
+        end
+    end})
+end
+
+local Window = XieUI:CreateWindow({
+    Title = "Xie | King Legacy", Size = Vector2.new(1080, 760),
+    Scale = 0.9, Density = "Compact", ToggleKey = Enum.KeyCode.RightControl,
+    Icon = "layers", Theme = "Dark", Profile = false,
+    OnDestroy = function() end,
+})
+local DungeonTab = Window:AddTab({Title = "Main", Icon = "home"})
+local SettingTab = Window:AddTab({Title = "Setting", Icon = "settings"})
+local CombatTab = SettingTab
+local cameraLock = {enabled = false, camera = nil, original = nil, platform = nil, nextRead = 0}
+local cameraOverviewHeight = 100
+local hiddenUpperParts, cameraVisibleFloor = {}, nil
+local function restoreUpperFloors()
+    for part, original in pairs(hiddenUpperParts) do
+        pcall(function() if part.LocalTransparencyModifier == 1 then part.LocalTransparencyModifier = original end end)
+    end
+    hiddenUpperParts, cameraVisibleFloor = {}, nil
+end
+local function floorNumber(name)
+    return tonumber(name:match("^(%d)[snrt][tdh]")) or tonumber(name:match("^Floor(%d)$"))
+        or tonumber(name:match("^BoundaryZone(%d)$")) or tonumber(name:match("^SpawnPoint(%d)$"))
+end
+local function hideUpperObject(object, map)
+    if not cameraLock.enabled or not cameraVisibleFloor or not object:IsA("BasePart") then return end
+    local section = object
+    while section.Parent and section.Parent ~= map do section = section.Parent end
+    local floor = section.Parent == map and floorNumber(section.Name)
+    if floor and floor ~= cameraVisibleFloor and hiddenUpperParts[object] == nil then
+        hiddenUpperParts[object] = object.LocalTransparencyModifier
+        object.LocalTransparencyModifier = 1
+    end
+end
+local function showOnlyCurrentFloor(floor)
+    if floor == cameraVisibleFloor then return end
+    restoreUpperFloors()
+    cameraVisibleFloor = floor
+    if not floor then return end
+    local island = workspace:FindFirstChild("Island")
+    for _, name in ipairs({"(Real) Hard Dungeon", "(Fake) Hard Dungeon"}) do
+        local map = island and island:FindFirstChild(name)
+        if map then
+            for _, object in ipairs(map:GetDescendants()) do hideUpperObject(object, map) end
+        end
+    end
+end
+do
+    local island = workspace:FindFirstChild("Island")
+    for _, name in ipairs({"(Real) Hard Dungeon", "(Fake) Hard Dungeon"}) do
+        local map = island and island:FindFirstChild(name)
+        if map then
+            table.insert(connections, map.DescendantAdded:Connect(function(object)
+                hideUpperObject(object, map)
+            end))
+        end
+    end
+end
+local cameraBinding = "PelicanPlatformCamera_" .. tostring(player.UserId)
+local function playerCameraFloor(root)
+    if not root then return nil end
+    local position = root.Position
+    for floor = 5, 1, -1 do
+        local platform = WAVE_PLATFORMS[floor].Position
+        local ceiling = floor < 5 and WAVE_PLATFORMS[floor + 1].Position.Y - 60 or platform.Y + 320
+        -- Use the occupied floor's vertical band, not nearest platform height:
+        -- a 180-stud dodge must not select the next floor.
+        if math.abs(position.X - platform.X) <= 800 and math.abs(position.Z - platform.Z) <= 800
+            and position.Y >= platform.Y - 60 and position.Y < ceiling then
+            return floor
+        end
+    end
+    return nil
+end
+local function overviewBounds(floor, platform)
+    local island = workspace:FindFirstChild("Island")
+    local dungeon = island and island:FindFirstChild("(Fake) Hard Dungeon")
+    local zone = dungeon and dungeon:FindFirstChild("BoundaryZone" .. tostring(floor))
+    if zone and zone:IsA("BasePart") then
+        local half = zone.Size * 0.5
+        local right, up, look = zone.CFrame.RightVector, zone.CFrame.UpVector, zone.CFrame.LookVector
+        local extent = Vector3.new(
+            math.abs(right.X)*half.X + math.abs(up.X)*half.Y + math.abs(look.X)*half.Z,
+            math.abs(right.Y)*half.X + math.abs(up.Y)*half.Y + math.abs(look.Y)*half.Z,
+            math.abs(right.Z)*half.X + math.abs(up.Z)*half.Y + math.abs(look.Z)*half.Z)
+        return {center = Vector3.new(zone.Position.X, platform.Position.Y, zone.Position.Z),
+            halfX = extent.X, halfZ = extent.Z, top = zone.Position.Y + extent.Y}
+    end
+    return {center = platform.Position, halfX = 450, halfZ = 450, top = platform.Position.Y + 150}
+end
+local function platformCameraFrame(platform, camera, root)
+    local origin=root.Position+Vector3.new(0,100,0)
+    -- Follow the player with fixed world axes and no tilt.
+    return CFrame.fromMatrix(origin,Vector3.xAxis,-Vector3.zAxis,Vector3.yAxis)
+end
+local function restoreLockedCamera()
+    local camera, original = cameraLock.camera, cameraLock.original
+    cameraLock.camera, cameraLock.original = nil, nil
+    if camera and original then
+        pcall(function()
+            local subject = original.subject
+            if subject and not subject.Parent then
+                subject = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+            end
+            camera.CameraSubject = subject
+            camera.CFrame, camera.Focus = original.frame, original.focus
+            camera.FieldOfView = original.fov
+            camera.FieldOfViewMode = original.fovMode
+            camera.CameraType = original.kind
+        end)
+    end
+end
+local function updateLockedCamera()
+    if not alive or not cameraLock.enabled then return end
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not root or not humanoid or humanoid.Health <= 0 then
+        cameraLock.platform, cameraLock.nextRead = nil, 0
+        showOnlyCurrentFloor(nil)
+        restoreLockedCamera()
+        return
+    end
+    local now = os.clock()
+    if now >= cameraLock.nextRead then
+        cameraLock.nextRead = now + 0.1
+        local floor = playerCameraFloor(root)
+        showOnlyCurrentFloor(floor)
+        cameraLock.platform = floor and WAVE_PLATFORMS[floor] or nil
+        cameraLock.bounds = floor and overviewBounds(floor, cameraLock.platform) or nil
+    end
+    local camera = workspace.CurrentCamera
+    if not cameraLock.platform or not camera then restoreLockedCamera(); return end
+    if camera ~= cameraLock.camera then
+        restoreLockedCamera()
+        cameraLock.camera = camera
+        cameraLock.original = {kind = camera.CameraType, subject = camera.CameraSubject,
+            frame = camera.CFrame, focus = camera.Focus, fov = camera.FieldOfView, fovMode = camera.FieldOfViewMode}
+    end
+    camera.CameraType = Enum.CameraType.Scriptable
+    camera.FieldOfViewMode = Enum.FieldOfViewMode.Vertical
+    camera.FieldOfView = 120
+    camera.CFrame = platformCameraFrame(cameraLock.platform, camera, root)
+    camera.Focus = CFrame.new(root.Position)
+end
+local function setCameraLock(value)
+    cameraLock.enabled, cameraLock.nextRead = value, 0
+    RunService:UnbindFromRenderStep(cameraBinding)
+    if value then
+        RunService:BindToRenderStep(cameraBinding, Enum.RenderPriority.Camera.Value + 1, updateLockedCamera)
+    else
+        restoreLockedCamera()
+        restoreUpperFloors()
+    end
+end
+local CameraSection = persistentSection(SettingTab, "Camera")
+CameraSection:AddToggle({Title = "Platform Camera Lock", Default = false,
+    Description = "Shows only the floor at your character's position; fits its arena to your screen.",
+    Callback = setCameraLock})
+
+gui.Destroying:Connect(function() setCameraLock(false) end)
+local HakiSection = persistentSection(SettingTab, "Haki")
+HakiSection:AddToggle({Title = "Auto Haki", Default = settings.autoHaki,
+    Description = "Armament (T) and Observation (Y). Rechecks after respawn; only sends input when the state is off.",
+    Callback = function(value) settings.autoHaki = value; hakiNextTry = {0, 0} end})
+local RaceSection = persistentSection(SettingTab, "Race skill")
+RaceSection:AddToggle({Title = "Auto Race Skill (R)", Default = settings.autoRace,
+    Description = "Sends a short R press every 60s, including during Gale C. Waits while dead or typing; server cast is not confirmed.",
+    Callback = function(value) settings.autoRace = value end})
+-- Reversible local effect suppression, scoped to game effect containers.
+local effectMode = {remove = false, reduce = false}
+local effectRecords, effectWatches = {}, {}
+local function effectProperties(object)
+    if object:IsA("ParticleEmitter") then
+        return {Enabled = false, Rate = 0, Transparency = NumberSequence.new(1)}
+    end
+    if object:IsA("Trail") or object:IsA("Beam") then
+        return {Enabled = false, Transparency = NumberSequence.new(1)}
+    end
+    if object:IsA("Trail") or object:IsA("Beam")
+        or object:IsA("Fire") or object:IsA("Smoke") or object:IsA("Sparkles")
+        or object:IsA("Light") or object:IsA("PostEffect") then return {Enabled = false} end
+    if object:IsA("BasePart") then return {LocalTransparencyModifier = 1} end
+    if object:IsA("Decal") or object:IsA("Texture") then return {Transparency = 1} end
+    if object:IsA("GuiObject") then return {Visible = false} end
+    return {}
+end
+local function applyEffectObject(object)
+    if not effectMode.remove and not effectMode.reduce then return end
+    if not (object:IsA("ParticleEmitter") or object:IsA("Trail") or object:IsA("Beam")
+        or object:IsA("Fire") or object:IsA("Smoke") or object:IsA("Sparkles")
+        or object:IsA("BasePart") or object:IsA("Decal") or object:IsA("Texture")
+        or object:IsA("GuiObject")) then return end
+    local parent = object
+    local effectFolder = workspace:FindFirstChild("Effects")
+    local inEffects = effectFolder and object:IsDescendantOf(effectFolder)
+    local visual = object:IsA("ParticleEmitter") or object:IsA("Trail") or object:IsA("Beam")
+        or object:IsA("Fire") or object:IsA("Smoke") or object:IsA("Sparkles")
+    local inCombat = false
+    for _, name in ipairs({"PlayerCharacters", "MOB", "Monster"}) do
+        local container = workspace:FindFirstChild(name)
+        if container and object:IsDescendantOf(container) then inCombat = true end
+    end
+    local inGameFX = false
+    while parent and parent ~= playerGui do
+        if parent.Name == "GameFX" or parent.Name == "GameFX_Back" then inGameFX = true; break end
+        parent = parent.Parent
+    end
+    if not inEffects and not (effectMode.remove and inGameFX)
+        and not (visual and (effectMode.remove or inCombat)) then return end
+    if not effectMode.remove and not visual then return end
+    if effectRecords[object] then return end
+    local record = {properties = {}, connections = {}, busy = false}
+    effectRecords[object] = record
+    for property, value in pairs(effectProperties(object)) do
+        local ok, original = pcall(function() return object[property] end)
+        if ok then
+            record.properties[property] = {original = original, masked = value}
+            pcall(function() object[property] = value end)
+            table.insert(record.connections, object:GetPropertyChangedSignal(property):Connect(function()
+                if record.busy then return end
+                local current = object[property]
+                if current ~= value then
+                    record.properties[property].original = current
+                    record.busy = true
+                    object[property] = value
+                    record.busy = false
+                end
+            end))
+        end
+    end
+    -- Disable emission before clearing so new particles cannot appear between these operations.
+    if object:IsA("ParticleEmitter") or object:IsA("Trail") then pcall(function() object:Clear() end) end
+    table.insert(record.connections, object.Destroying:Connect(function()
+        for _, connection in ipairs(record.connections) do connection:Disconnect() end
+        effectRecords[object] = nil
+    end))
+end
+local function restoreEffects()
+    for _, connection in ipairs(effectWatches) do connection:Disconnect() end
+    effectWatches = {}
+    for object, record in pairs(effectRecords) do
+        for _, connection in ipairs(record.connections) do connection:Disconnect() end
+        for property, data in pairs(record.properties) do
+            pcall(function() if object[property] == data.masked then object[property] = data.original end end)
+        end
+    end
+    effectRecords = {}
+end
+local function refreshEffects()
+    restoreEffects()
+    if not effectMode.remove and not effectMode.reduce then return end
+    for _, container in ipairs({workspace, playerGui}) do
+        table.insert(effectWatches, container.DescendantAdded:Connect(function(object)
+            task.defer(function() if alive then applyEffectObject(object) end end)
+        end))
+        for _, object in ipairs(container:GetDescendants()) do applyEffectObject(object) end
+    end
+end
+local EffectsSection = persistentSection(SettingTab, "Effects")
+EffectsSection:AddToggle({Title = "Remove Effects", Default = false,
+    Description = "Hides game effect objects and world particles locally; clears existing particles. Keeps objects for detection.",
+    Callback = function(value) effectMode.remove = value; refreshEffects() end})
+EffectsSection:AddToggle({Title = "Reduce Combat VFX", Default = false,
+    Description = "Suppresses particles, trails and beams on combat effects, characters and NPCs, including burst emissions.",
+    Callback = function(value) effectMode.reduce = value; refreshEffects() end})
+gui.Destroying:Connect(function()
+    effectMode.remove, effectMode.reduce = false, false
+    restoreEffects()
+    if portalHoldConnection then portalHoldConnection:Disconnect(); portalHoldConnection = nil end
+end)
+local PositionTab = SettingTab
+local PositionSection = persistentSection(PositionTab, "Position relative to mob")
+PositionSection:AddDropdown({Title = "Position", Values = {"Above", "Behind"},
+    Default = settings.positionMode, Callback = function(value)
+        if value ~= "Above" and value ~= "Behind" then return end
+        settings.positionMode = value
+        nextMove, cycleNextAt = 0, 0
+    end})
+PositionSection:AddSlider({Title = "Distance", Min = 1, Max = 100, Increment = 1,
+    Default = settings.positionStuds, Suffix = " studs", Callback = function(value)
+        if type(value) ~= "number" or value ~= value then return end
+        settings.positionStuds = math.clamp(value, 1, 100)
+        nextMove, cycleNextAt = 0, 0
+    end})
+local SkillsTab = SettingTab
+local Run = persistentSection(DungeonTab, "Dungeon control")
+local StartSwitch
+StartSwitch = Run:AddToggle({Title = "Dungeon", Transient = true, Default = false, Callback = function(on)
+    runRequested = on
+    nextRunRetry = 0
+    if on then
+        if settings.world.running then
+            settings.world.stop()
+            pause("Switching from world farm to dungeon.")
+            galeSweep.running=false
+        end
+        if not enabled and not portalBusy then startOrResume() end
+    else
+        resumeRequested = enabled or resumeRequested
+        pause("Stopped. START resumes the current dungeon.")
+    end
+end})
+
+do
+    local farm=settings.world
+    local section=persistentSection(DungeonTab,"World farming")
+    local levelSwitch,bossSwitch
+    local function sync()
+        local level=farm.running and farm.mode=="Level"
+        local boss=farm.running and farm.mode=="Boss"
+        if levelSwitch and levelSwitch.Value~=level then levelSwitch:Set(level,true) end
+        if bossSwitch and bossSwitch.Value~=boss then bossSwitch:Set(boss,true) end
+        if StartSwitch.Value~=runRequested then StartSwitch:Set(runRequested,true) end
+    end
+    local function changeMode(mode,on)
+        if on then
+            farm.mode=mode
+            farm.setRunning(true)
+        elseif farm.mode==mode then
+            farm.setRunning(false)
+        end
+        sync()
+    end
+    levelSwitch=section:AddToggle({Title="Auto Level up Farm",Transient=true,Default=false,
+        Callback=function(on) changeMode("Level",on) end})
+    bossSwitch=section:AddToggle({Title="Auto Kill Boss",Transient=true,Default=false,
+        Callback=function(on) changeMode("Boss",on) end})
+    local options,seen={},{} 
+    for name in pairs(farm.bossData) do
+        if farm.bossSea(name)==farm.sea() and not seen[name] then
+            seen[name]=true;table.insert(options,name)
+        end
+    end
+    table.sort(options)
+    -- Migrate an older multi-selection to one valid boss.
+    if type(preferenceStore.values["World farming/Boss targets"])=="table" then
+        local saved=selectionSet(preferenceStore.values["World farming/Boss targets"])
+        preferenceStore.values["World farming/Boss targets"]=nil
+        for _,name in ipairs(options) do
+            if saved[name] then preferenceStore.values["World farming/Boss targets"]=name; break end
+        end
+    end
+    section:AddDropdown({Title="Boss targets",Options=options,Multi=false,Searchable=true,AutoFocusSearch=false,
+        Placeholder="Select a boss",Callback=function(value)
+            farm.bosses={}
+            if type(value)=="string" and farm.bossData[value] then farm.bosses[value]=true end
+            farm.bossTarget=nil
+            target=nil
+            farm.scanAt=0
+        end})
+    task.spawn(function()
+        while alive do
+            sync()
+            gui:SetAttribute("FarmMode",farm.mode)
+            gui:SetAttribute("FarmStatus",farm.message or "Stopped")
+            task.wait(0.25)
+        end
+    end)
+    gui.Destroying:Connect(farm.stop)
+end
+
+local Attacks = persistentSection(CombatTab, "Attacks")
+Attacks:AddDropdown({Title = "⚡ M1 Spam", Options = {"Sword M1", "Melee M1", "Fruit M1"},
+    Multi = true, Default = {"Sword M1", "Melee M1", "Fruit M1"}, Width = 280, Placeholder = "Select M1 attacks",
+    Callback = function(values)
+        local chosen = selectionSet(values)
+        selectedM1 = {chosen["Sword M1"] == true, chosen["Fruit M1"] == true, chosen["Melee M1"] == true}
+        settings.spam = selectedM1[1] or selectedM1[2] or selectedM1[3]
+        skillQueue, skillPosition, skillEquipPending = {}, 1, false
+    end})
+local DodgeSection = persistentSection(CombatTab, "Boss Skill Dodge")
+DodgeSection:AddToggle({Title = "Boss Skill Dodge", Default = settings.bossDodge,
+    Description = "Evades detected NTT skill effects when HP is at or below the selected percentage.",
+    Callback = function(value)
+        settings.bossDodge = value
+        dodge.active, dodge.quietSince, dodge.nextScan = false, nil, 0
+        nextMove = 0
+        dodgeStatus = value and "Watching boss attack animations" or "OFF"
+    end})
+DodgeSection:AddSlider({Title="Dodge HP %",Min=0,Max=100,Increment=1,Default=settings.dodgeHPPercent,Suffix="%",
+    Callback=function(value)
+        settings.dodgeHPPercent=math.clamp(tonumber(value) or 25,0,100)
+        dodge.nextScan=0
+    end})
+local SkillSelection = persistentSection(SkillsTab, "Skills")
+local function showSelectedKeys(control, keys)
+    local row = control.Row
+    if not row or not row.Right then return end
+    local valueLabel = row.Right:FindFirstChildWhichIsA("TextLabel")
+    if not valueLabel then return end
+    local updating = false
+    local function refresh()
+        if updating or not alive or not valueLabel.Parent then return end
+        local chosen, parts = selectionSet(control.Value), {}
+        for _, key in ipairs(keys) do if chosen[key] then table.insert(parts, key) end end
+        local text = #parts > 0 and table.concat(parts, ", ") or "Select skills"
+        if valueLabel.Text ~= text then
+            updating = true
+            valueLabel.Text = text
+            updating = false
+        end
+    end
+    table.insert(connections, valueLabel:GetPropertyChangedSignal("Text"):Connect(refresh))
+    refresh()
+end
+for _, info in ipairs({{1, "🗡 Skill Sword"}, {3, "🥊 Skill Melee"}, {2, "🍎 Skill Fruit"}}) do
+    local group = info[1]
+    local skillDropdown = SkillSelection:AddDropdown({Title = info[2], Options = skillKeys[group], Multi = true,
+        Default = table.clone(skillKeys[group]), Width = 220, Placeholder = "Select skills", Callback = function(values)
+            local chosen = selectionSet(values)
+            selectedSkills[group] = {}
+            for _, key in ipairs(skillKeys[group]) do
+                selectedSkills[group][key] = chosen[key] == true
+            end
+            skillQueue, skillPosition, skillEquipPending = {}, 1, false
+        end})
+    showSelectedKeys(skillDropdown, skillKeys[group])
+end
+local StreamerTab = Window:AddTab({Title = "Streamer", Icon = "shield"})
+local Streamer = persistentSection(StreamerTab, "Local nickname masking")
+local streamerEnabled, streamerAlias = false, "Streamer"
+local streamerRecords = {}
+local streamerConnections = {}
+local streamerNames = {player.Name, player.DisplayName}
+table.sort(streamerNames, function(a, b) return #a > #b end)
+local function maskNickname(text, alias)
+    -- Plain-text scan: replacements are never treated as patterns or replaced again.
+    local output, cursor = {}, 1
+    while cursor <= #text do
+        local first, last
+        for _, name in ipairs(streamerNames) do
+            if name ~= "" then
+                local a, b = string.find(text, name, cursor, true)
+                if a and (not first or a < first) then first, last = a, b end
+            end
+        end
+        if not first then table.insert(output, string.sub(text, cursor)); break end
+        table.insert(output, string.sub(text, cursor, first - 1))
+        table.insert(output, alias)
+        cursor = last + 1
+    end
+    return table.concat(output)
+end
+local function updateStreamerObject(object, record)
+    if record.busy then return end
+    local ok, current = pcall(function() return object[record.property] end)
+    if not ok then return end
+    if current ~= record.masked then record.original = current end
+    local alias = streamerAlias
+    if record.property == "Text" and object.RichText then
+        alias = alias:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+    end
+    local replacement = record.property == "DisplayName" and streamerAlias
+        or maskNickname(record.original, alias)
+    record.busy = true
+    record.masked = replacement
+    pcall(function() object[record.property] = replacement end)
+    record.busy = false
+end
+local function watchStreamerObject(object)
+    if not streamerEnabled or streamerRecords[object] then return end
+    if object:IsDescendantOf(gui) then return end
+    local property
+    if object:IsA("TextLabel") or object:IsA("TextButton") then property = "Text"
+    elseif object:IsA("Humanoid") and player.Character and object.Parent == player.Character then
+        property = "DisplayName"
+    end
+    if not property then return end
+    local record = {property = property, original = object[property], busy = false}
+    streamerRecords[object] = record
+    record.changed = object:GetPropertyChangedSignal(property):Connect(function()
+        if streamerEnabled then updateStreamerObject(object, record) end
+    end)
+    record.destroyed = object.Destroying:Connect(function()
+        record.changed:Disconnect()
+        record.destroyed:Disconnect()
+        streamerRecords[object] = nil
+    end)
+    updateStreamerObject(object, record)
+end
+local function stopStreamer()
+    streamerEnabled = false
+    for _, connection in ipairs(streamerConnections) do connection:Disconnect() end
+    streamerConnections = {}
+    for object, record in pairs(streamerRecords) do
+        record.changed:Disconnect()
+        record.destroyed:Disconnect()
+        pcall(function()
+            if object[record.property] == record.masked then object[record.property] = record.original end
+        end)
+    end
+    streamerRecords = {}
+end
+local function startStreamer()
+    streamerEnabled = true
+    for _, container in ipairs({playerGui, workspace, game:GetService("CoreGui")}) do
+        pcall(function()
+            table.insert(streamerConnections, container.DescendantAdded:Connect(function(object)
+                pcall(watchStreamerObject, object)
+            end))
+            for _, object in ipairs(container:GetDescendants()) do pcall(watchStreamerObject, object) end
+        end)
+    end
+end
+Streamer:AddToggle({Title = "Streamer mode", Default = false, Callback = function(value)
+    if value then startStreamer() else stopStreamer() end
+end})
+local aliasControl
+aliasControl = Streamer:AddInput({Title = "Nickname", Default = streamerAlias,
+    Description = "Local display only; 1-24 characters.", Callback = function(value)
+        local cleaned = tostring(value):gsub("[%c]", ""):match("^%s*(.-)%s*$")
+        local count = utf8.len(cleaned)
+        if count and count >= 1 and count <= 24 then
+            streamerAlias = cleaned
+            for object, record in pairs(streamerRecords) do updateStreamerObject(object, record) end
+        end
+        aliasControl:Set(streamerAlias, true)
+    end})
+-- Apply saved preferences after every UI control and callback dependency exists.
+for _, restore in ipairs(preferenceStore.restores) do
+    local ok, err = pcall(restore)
+    if not ok then warn("[Pelican] Could not restore a setting: " .. tostring(err)) end
+end
+preferenceStore.restores = {}
+preferenceStore.ready = true
+
+gui.Destroying:Connect(stopStreamer)
+local unloading = false
+table.insert(connections, XieUI.Gui.Destroying:Connect(function()
+    if unloading then return end
+    unloading = true
+    if gui.Parent then gui:Destroy() end
+end))
+gui.Destroying:Connect(function()
+    if unloading then return end
+    unloading = true
+    XieUI:Destroy()
+end)
+task.spawn(function()
+    while alive and not unloading do
+        local running = runRequested
+        if StartSwitch.Value ~= running then StartSwitch:Set(running, true) end
+        gui:SetAttribute("CombatState", not running and "stopped" or galeSweep.running and galeSweep.status
+            or dodge.active and "dodging" or wave.waiting and "platform" or "combat")
+        gui:SetAttribute("LastAttackAge", attackState.lastIssued and os.clock()-attackState.lastIssued or -1)
+        task.wait(0.25)
+    end
+end)
+
+task.spawn(function()
+    local nextMaintenance, nextCombat, nextErrorLog = 0, 0, 0
+    while alive do
+        local now = os.clock()
+        if now >= nextMaintenance then
+            nextMaintenance = now + 0.2
+            local maintained, maintenanceError = pcall(function()
+                autoHakiStep()
+                autoRaceStep()
+                maintainDungeonRun()
+            end)
+            if not maintained then
+                nextRunRetry = now + 5
+                if now >= nextErrorLog then
+                    nextErrorLog = now + 5
+                    warn("[PelicanDungeonFarm]", maintenanceError)
+                end
+            end
+        end
+        -- Bound work independently of monitor FPS; never replay missed combat ticks.
+        if enabled and now >= nextCombat then
+            nextCombat = now + 1 / 30
+            local ok, err = pcall(step)
+            if not ok then
+                -- Keep the user's Start state; recover transient action state for the next update.
+                pcall(stopErebusCharge)
+                pcall(releaseKey)
+                galeSweep.generation += 1
+                galeSweep.running = false
+                erebusAfterGale = false
+                target, combatEquipped = nil, nil
+                skillQueue, skillPosition, skillEquipPending = {}, 1, false
+                nextMove, nextSearch, cycleNextAt = 0, 0, 0
+                task.wait(0.25)
+                if now >= nextErrorLog then
+                    nextErrorLog = now + 5
+                    warn("[PelicanDungeonFarm]", err)
+                end
+            end
+        end
+        if enabled then RunService.Heartbeat:Wait() else task.wait(0.25) end
+    end
+end)
+
